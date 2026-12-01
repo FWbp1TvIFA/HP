@@ -311,7 +311,7 @@ function viewMore(){
    Until those rules are published, the person who made this family (and only a family made before 1 Dec 2026, so no
    later family is shown this) sees one step to publish them, with this family's own code already filled in. */
 const SU={uid:null,can:null,res:null,un:null,asking:false};
-const SU_SINCE=Date.UTC(2026,10,30,14);            // 1 Dec 2026, Guam
+const SU_SINCE=Date.UTC(2026,10,30,14);            // 30 Nov 2026, 14:00 UTC
 function suSync(){                                 // a different account signed in on this phone: start again for it
   const u=ST.mode==="cloud"&&ST.me.uid||"";if(SU.uid===u)return;
   try{SU.un&&SU.un()}catch(_){}
@@ -1401,7 +1401,7 @@ function syncAgenda(){
     ST.put("notify","agenda",{v:1,tz,day:TODAY(),updated:Date.now(),by:meId(),items});
   },5000);
 }
-const deviceTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"Pacific/Guam"}catch(e){return"Pacific/Guam"}};
+const deviceTz=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"}catch(e){return"UTC"}};
 function setPrefs(patch){const {id:_i,...cur}=(S().notify.find(x=>x.id==="prefs")||{});ST.put("notify","prefs",{...cur,...patch,updated:Date.now()});agendaDirty=true}
 /* this phone's notification switch */
 let pushState={checked:false,sub:null,busy:false,err:"",why:""},pushSeq=0;
@@ -1735,6 +1735,16 @@ function roleNames(){
   if(roleBusy||s.roleNames||ST.mode!=="cloud"||ST.phase!=="ready"||!ST.settingsLive||raw.length!==3||!s.owner||s.owner!==ST.me.uid||raw[0].uid!==ST.me.uid)return;
   roleBusy=true;const want=["Dad","Mum"];
   ST.setSettings({people:raw.map((p,i)=>i<2&&p.name!==want[i]?Object.assign({},p,{name:want[i],aka:p.aka||p.name}):p),roleNames:1});
+}
+
+/* The family's time zone lives in the family's own settings in Firebase (not in the app's public code), so the Claude
+   connector and the reminder helper work out "today" the same way as the phones. Saved once, by the first phone online. */
+let tzBusy=false;
+function familyTz(){
+  const s=SET();
+  if(tzBusy||s.tz||ST.mode!=="cloud"||ST.phase!=="ready"||!ST.settingsLive||!navigator.onLine)return;
+  const tz=deviceTz();if(!tz||tz==="UTC")return;
+  tzBusy=true;ST.setSettings({tz});
 }
 
 /* one-time, asked for on 1 Dec 2026: "Make dad home and work, 2 profile". Runs once on the phone of the parent who set up
@@ -2238,7 +2248,7 @@ ST.onChange(()=>{
   if(ST.phase==="ready"&&prevPhase!=="ready"){if(ST._localPref("shareLoc")==="1")startGeo();cleanupMoodSessions();refreshPush()}
   prevPhase=ST.phase;
   if(hadPending&&!ST.pending&&navigator.onLine&&wasOffline){wasOffline=false;setTimeout(()=>toast("All changes uploaded ✓"),300)}hadPending=ST.pending;
-  agendaDirty=true;roleNames();workProfile();syncAgenda();
+  agendaDirty=true;roleNames();workProfile();familyTz();syncAgenda();
   moodTick();render();pianoSheetPaint();
 });
 setInterval(()=>{if(tab==="mood"&&activeSession())render();moodTick()},1000);

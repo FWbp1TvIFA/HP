@@ -11,8 +11,8 @@ import {
 import { checkVapid, decryptPush, makePhone, makeSecret, makeWorld, virtualTime } from "./helpers.mjs";
 
 const iso = (ms) => new Date(ms).toISOString();
-// wall-clock text in Guam (UTC+10, no daylight saving) for an instant
-const bne = (ms) => new Date(ms + 10 * 3600_000).toISOString().slice(0, ms % 60_000 ? 19 : 16);
+// wall-clock text in UTC for an instant (agendas below use tz "UTC", and a missing or broken tz also falls back to UTC)
+const wall = (ms) => new Date(ms).toISOString().slice(0, ms % 60_000 ? 19 : 16);
 
 // ------------------------------------------------------------------ secret
 test("secret: pack and unpack round trip", () => {
@@ -76,9 +76,9 @@ test("wall time to instant: fixed zones, daylight saving, gaps, overlaps, bad in
   assert.equal(iso(wallToInstant("2026-07-04T08:00", "America/New_York")), "2026-07-04T12:00:00.000Z");
   assert.equal(iso(wallToInstant("2026-12-04T08:00", "America/New_York")), "2026-12-04T13:00:00.000Z");
   assert.equal(iso(wallToInstant("2026-03-08T02:30", "America/New_York")), "2026-03-08T07:30:00.000Z");
-  // unknown or hostile zone names fall back to Guam
+  // unknown or hostile zone names fall back to UTC
   for (const tz of ["Mars/Olympus", "", null, 42, {}, "A".repeat(500), "../../etc/passwd"]) {
-    assert.equal(iso(wallToInstant("2026-11-25T15:30", tz)), "2026-11-25T05:30:00.000Z");
+    assert.equal(iso(wallToInstant("2026-11-25T15:30", tz)), "2026-11-25T15:30:00.000Z");
   }
   for (const bad of ["", "tomorrow", "2026-13-01T10:00", "2026-02-30T10:00", "2026-11-25T24:00", "2026-11-25T10:60", "2026-11-25", "1999-01-01T00:00", 1764000000000, null, {}, ["2026-11-25T10:00"], "2026-11-25T10:00" + " ".repeat(100)]) {
     assert.equal(wallToInstant(bad, "Pacific/Guam"), null, String(bad));
@@ -115,11 +115,11 @@ test("Firestore typed values: decode, encode, round trip, hostile keys", () => {
 });
 
 // ------------------------------------------------------------------ agenda + plan
-const NOW = Date.parse("2026-11-25T05:30:00Z"); // 15:30 in Guam
-const item = (id, offsetMs, extra = {}) => ({ id, when: bne(NOW + offsetMs), who: [], title: "T " + id, body: "B", tag: "tag-" + id, url: "#calendar", ...extra });
+const NOW = Date.parse("2026-11-25T05:30:00Z");
+const item = (id, offsetMs, extra = {}) => ({ id, when: wall(NOW + offsetMs), who: [], title: "T " + id, body: "B", tag: "tag-" + id, url: "#calendar", ...extra });
 
 test("due / skip / sent logic with a fake clock", () => {
-  const agenda = readAgenda({ v: 1, tz: "Pacific/Guam", items: [
+  const agenda = readAgenda({ v: 1, tz: "UTC", items: [
     item("now", 0), item("in1", 60_000), item("in2", 120_000), item("past10", -600_000), item("past179", -179 * 60_000),
     item("past181", -181 * 60_000), item("yesterday", -86400_000), item("done", -60_000), item("later", 3600_000),
   ] });
@@ -148,14 +148,14 @@ test("agenda: untrusted fields are tamed", () => {
     item("ok", 0, { who: [3, 1] }),
     item("ok", 0, { title: "duplicate id" }),
     null, 7, "text", [], { when: 5 }, { id: "nowhen" }, { id: "badwhen", when: "soon" },
-    { when: bne(NOW), title: "no id" },
+    { when: wall(NOW), title: "no id" },
     item("__proto__", 0), item("__name__", 0), item("x".repeat(5000), 0), item(12345, 0),
     item("who0", 0, { who: [0] }), item("whoNum", 0, { who: 3 }), item("whoStr", 0, { who: ["2", "x", null, {}] }), item("whoBad", 0, { who: { a: 1 } }), item("whoNull", 0, { who: null }),
     item("big", 0, { title: "T".repeat(100_000), body: "B".repeat(100_000), tag: "g".repeat(9999), url: "javascript:alert(1)" }),
     item("ctl", 0, { title: "line1\nline2\u0000\u202e evil \ud800", body: 42, url: "https://evil.example/#x" }),
     item("urls", 0, { url: "#lists/shopping?x=1" }),
   ] });
-  assert.equal(a.tz, "Pacific/Guam");
+  assert.equal(a.tz, "UTC", "an unknown zone falls back to UTC");
   assert.equal(a.bad, 7, "seven unreadable entries counted");
   const by = Object.fromEntries(a.items.map((i) => [i.id.slice(0, 20), i]));
   assert.equal(a.items.filter((i) => i.id === "ok").length, 1, "duplicate ids collapse");
@@ -241,7 +241,7 @@ test("payload: declarative web push shape, capped sizes", () => {
   assert.ok(buf.length <= 2800, "payload " + buf.length + " bytes");
   const bp = JSON.parse(buf.toString());
   assert.ok(Array.from(bp.notification.title).length <= 80 && Array.from(bp.notification.body).length <= 180);
-  const [empty] = readAgenda({ items: [{ when: bne(NOW) }] }).items;
+  const [empty] = readAgenda({ items: [{ when: wall(NOW) }] }).items;
   const ep = JSON.parse(buildPayload(empty, "").toString());
   assert.equal(ep.notification.title, "Happy Home"); assert.ok(ep.notification.body.length > 0); assert.equal(ep.notification.navigate, "https://github.com/");
   assert.match(topicFor(it), /^[A-Za-z0-9_-]{1,32}$/);
@@ -312,7 +312,7 @@ const SECRET_BITS = (w) => [w.parts.p, w.parts.e, w.parts.f, w.parts.d, packSecr
 
 test("a run: right people, saved state, nothing twice, no secrets in the log or the state", async () => {
   const w = basicWorld(); const { world } = w;
-  world.agenda = { v: 1, tz: "Pacific/Guam", day: "2026-11-25", updated: NOW, items: [
+  world.agenda = { v: 1, tz: "UTC", day: "2026-11-25", updated: NOW, items: [
     item("ev-swim", 0, { who: [3, 1], title: TITLES[0], body: "4:00 pm \u00b7 Kiddo \u00b7 Aquatic centre", tag: "ev-swim-2026-11-25" }),
     item("task-bins", -120_000, { who: [1], title: TITLES[1] }),
     item("piano", 50_000, { who: [3], title: TITLES[2] }),
@@ -356,7 +356,7 @@ test("a run: right people, saved state, nothing twice, no secrets in the log or 
 
 test("a run that stays on: sends each reminder at its time, then stops as soon as nothing else is close", async () => {
   const w = basicWorld(); const { world } = w;
-  world.agenda = { v: 1, tz: "Pacific/Guam", items: [item("a", 0), item("b", 200_000), item("c", 7200_000)] };
+  world.agenda = { v: 1, tz: "UTC", items: [item("a", 0), item("b", 200_000), item("c", 7200_000)] };
   const t = virtualTime(); const times = {};
   const orig = world.fetchFn;
   const fetchFn = async (url, init) => { t.now += 5; const r = await orig(url, init); return r; };
@@ -374,11 +374,11 @@ test("a run that stays on: sends each reminder at its time, then stops as soon a
 test("a run that stays on: picks up changes made while waiting, covers the gap before the next run, never overruns", async () => {
   const w = basicWorld(); const { world } = w;
   // d is 30 s after the run length: sent at the last look (so the 10-minute schedule leaves no hole). e is too far: left for the next run.
-  world.agenda = { v: 1, tz: "Pacific/Guam", items: [item("gone", 300_000), item("d", 570_000), item("e", 660_000)] };
+  world.agenda = { v: 1, tz: "UTC", items: [item("gone", 300_000), item("d", 570_000), item("e", 660_000)] };
   const t = virtualTime(); const t0 = t.now;
   const orig = world.fetchFn; let reads = 0;
   const fetchFn = async (url, init) => {
-    if (String(url).endsWith("/notify/agenda") && ++reads === 3) world.agenda = { v: 1, tz: "Pacific/Guam", items: [item("added", 150_000), item("d", 570_000), item("e", 660_000)] }; // family deletes one, adds one
+    if (String(url).endsWith("/notify/agenda") && ++reads === 3) world.agenda = { v: 1, tz: "UTC", items: [item("added", 150_000), item("d", 570_000), item("e", 660_000)] }; // family deletes one, adds one
     return orig(url, init);
   };
   const sum = await run({ env: world.env({ HH_NOW: String(NOW), HH_RUN_SECONDS: "540" }), fetchFn, print: () => {}, clock: t.clock, sleep: t.sleep });
@@ -396,7 +396,7 @@ test("push failures: 410 and 404 remove the subscription, 500 is retried once an
   const tab = makePhone("https://wns2-sg2p.notify.windows.com/w/?token=TABTOKEN", 2);
   const red = makePhone("https://jmt17.google.com/fcm/send/REDIRECTTOKEN", 2);
   Object.assign(world.subs, { mumphone: mum.doc, tablet: tab.doc, redirector: red.doc, "odd id with?chars#x": { ...makePhone("https://fcm.googleapis.com/fcm/send/ODD", 2).doc } });
-  world.agenda = { v: 1, tz: "Pacific/Guam", items: [item("one", 0, { title: TITLES[0] }), item("two", -1000, { title: TITLES[1] })] };
+  world.agenda = { v: 1, tz: "UTC", items: [item("one", 0, { title: TITLES[0] }), item("two", -1000, { title: TITLES[1] })] };
   const tries = {};
   const w2 = makeWorld({ parts: w.parts, agenda: world.agenda, subs: world.subs, pushStatus: (u) => {
     tries[u.hostname] = (tries[u.hostname] || 0) + 1;
@@ -435,7 +435,7 @@ test("hostile data: internal addresses are never called, junk never crashes the 
     item("real", 0, { who: [1], title: TITLES[0] }),
     item("__proto__", 0, { who: [1] }), item("constructor", 0, { who: [1] }), item("toString", 0, { who: [1] }),
     item("::error::injected", 0, { who: [1], title: "::add-mask::x\n::set-output name=a::b", tag: "\n::warning::t" }),
-    { id: { $ne: 1 }, when: bne(NOW), who: [1], title: { toString: "x" }, body: ["a"], tag: 5, url: { href: "x" } },
+    { id: { $ne: 1 }, when: wall(NOW), who: [1], title: { toString: "x" }, body: ["a"], tag: 5, url: { href: "x" } },
     null, 1, "x", [[]], { when: [] }, { when: "2026-99-99T99:99" },
   ] };
   const w2 = makeWorld({ parts: w.parts, agenda, subs, state: { v: "x", lastRun: "yesterday", sent: { real0: "x", __proto__: 5 }, sentCount: { a: 1 } } });

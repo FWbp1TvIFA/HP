@@ -1,7 +1,7 @@
 // Who is signed in, which family they belong to, and helpers that match the app's
 // own rules (people, categories, money format).
 import { Firestore, idTokenFor } from "./firebase.js";
-import { todayIn, nowTimeIn, DEFAULT_TZ } from "./dates.js";
+import { todayIn, nowTimeIn, DEFAULT_TZ, okZone } from "./dates.js";
 
 // The only family collections this connector ever reads or writes. Everything else in the app
 // (wallet, moods, mood sessions, locations, learn, profiles, notify, pushSubs) is off limits.
@@ -46,7 +46,12 @@ export async function openFamily(cfg, env, session) {
   if (!fid) throw new UserError("This Happy Home account isn't part of a family yet. Open the Happy Home app, create or join the family with the family code, then try again.");
   const settings = await fs.get(["families", fid]);
   if (!settings) { familyIdCache.delete(uid); throw new UserError("Couldn't open your family in Happy Home. Open the app once to check you're still in the family, then try again."); }
-  return new Family({ cfg, fs, uid, fid, settings, tz: env.HH_TZ || DEFAULT_TZ });
+  return new Family({ cfg, fs, uid, fid, settings, tz: familyZone(settings, env) });
+}
+
+/** The family's time zone: the app saves it in the family's own settings (tz, or push.tz from the notification set-up). HH_TZ is only a fallback. */
+export function familyZone(settings, env = {}) {
+  return okZone(settings && settings.tz) || okZone(settings && settings.push && settings.push.tz) || okZone(env.HH_TZ) || DEFAULT_TZ;
 }
 
 export class Family {

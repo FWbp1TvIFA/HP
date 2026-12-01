@@ -18,7 +18,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // ------------------------------------------------------------------------------------------------ constants
-export const DEFAULT_TZ = "Pacific/Guam";
+export const DEFAULT_TZ = "UTC"; // the app always sends the family's own zone with the agenda
 export const LEAD_MS = 60_000;            // an item is due when its time is within the next 60 s
 export const LOOP_LEAD_MS = 3_000;        // while the run stays alive we can wait for the real time instead
 export const LATE_MS = 3 * 3600_000;      // more than 3 hours overdue: never send
@@ -143,7 +143,7 @@ function zoneFmt(tz) {
   }
   return f;
 }
-/** The zone name if Intl knows it, otherwise Pacific/Guam. */
+/** The zone name if Intl knows it, otherwise UTC. */
 export function safeZone(tz) {
   if (typeof tz === "string" && tz.length > 0 && tz.length <= 64) { try { zoneFmt(tz); return tz; } catch { /* unknown zone */ } }
   return DEFAULT_TZ;

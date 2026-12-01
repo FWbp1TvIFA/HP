@@ -44,7 +44,7 @@ The picture guides are in the project's `happy-home/guides/claude-*.jpg`.
 | Name | Needed | Meaning |
 | --- | --- | --- |
 | `HH_SECRET` | yes | The key that seals tokens. If you change it, everyone has to tap Connect again. |
-| `HH_TZ` | no | The family's time zone. The default is `Pacific/Guam`. |
+| `HH_TZ` | no | The family's time zone. The app saves the family's time zone in the family's settings and that is used first; this is only a fallback (default `UTC`). |
 | `HH_PUBLIC_URL` | no | Use this if the connector sits behind a custom domain. |
 | `HH_EXTRA_REDIRECTS` | no | Extra return addresses to allow, comma separated. Use only if Claude changes its own. |
 

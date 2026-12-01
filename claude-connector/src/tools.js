@@ -757,7 +757,7 @@ export function toolDefinitions(f) {
 }
 
 export const SERVER_INSTRUCTIONS = `Happy Home is this family's shared organiser app (tasks and chores with stars, calendar and weekly activities, homework, shopping list, spending and budgets, notes, bills, dinner plan, birthdays and countdowns, alarms, the family's own piano songs). Everything you add appears for the whole family in the app straight away.
-- Call get_overview first when you need today's date, the family's names, or what's already planned. Dates are YYYY-MM-DD in the family's time zone (Pacific/Guam); money is in the family's currency (Australian dollars).
+- Call get_overview first when you need today's date, the family's names, or what's already planned. Dates are YYYY-MM-DD in the family's time zone (get_overview names it); money is in the family's own currency.
 - When the person shares a photo (receipt, school newsletter, invitation, timetable, recipe, handwritten list), pull out the details and save them with one add_items call, then say briefly what you added. Don't invent dates, times or amounts that aren't shown or said; ask when unsure.
 - People can be named the way the family says them: their name in the app (for example Dad, Mum), an earlier name, or mum, mom, dad, daddy. Each item is for one person (or Family where that is offered), so for "Mum and Dad" ask which one, or use Family.
 - To change, tick off or delete something, get its id from find_items or get_overview first. Only delete when asked.`;

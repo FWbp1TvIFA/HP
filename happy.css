@@ -63,7 +63,7 @@ html[data-page="happy"]{--emoji:"💖"}
 .hp-pics .hp-art{border-radius:12px;box-shadow:none}
 .hp-ptschips{flex-wrap:wrap;overflow:visible;align-items:center}
 .hp-ptschips .chip.on{background:var(--pop);color:var(--ink);font-weight:700}
-.hp-ptschips input{width:84px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit}
+.hp-ptschips input{width:112px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit}
 .fld>span{display:block;font-weight:600;margin-bottom:4px}
 /* the celebration */
 .hp-cele{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 55%,transparent);animation:hpIn .25s ease both;-webkit-tap-highlight-color:transparent}
@@ -72,6 +72,7 @@ html[data-page="happy"]{--emoji:"💖"}
 .hp-cele-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 22px 16px;margin:0 20px;max-width:360px;border-radius:30px;background:var(--surface);color:var(--fg);box-shadow:0 8px 0 color-mix(in srgb,var(--pop) 70%,#000);animation:hpPop .5s cubic-bezier(.2,1.6,.4,1) both}
 .hp-cele .hp-art.huge{width:min(54vw,210px)}
 .hp-plus{font:700 3.2rem/1 var(--display);color:var(--tone);margin-top:6px}
+.hp-plus.long{font-size:2.3rem}
 .hp-words{font:700 1.5rem var(--display);margin:0}
 .hp-sm{margin:0;color:var(--muted);font-weight:600}
 .hp-up{margin:4px 0 0;padding:6px 12px;border-radius:999px;background:var(--amber);color:var(--ink);font:700 1rem var(--display);animation:hpPop .5s .5s cubic-bezier(.2,1.6,.4,1) both}
@@ -169,3 +170,9 @@ svg.cute .ce{transform-box:fill-box;transform-origin:center}
 .hp-card:nth-child(3n) .hp-face .ce{animation-delay:-2.1s}.hp-card:nth-child(3n+1) .hp-face .ce{animation-delay:-3.7s}
 @keyframes hpBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 @media (prefers-reduced-motion: reduce){.hp-buddy svg,.hp-floaty i,.hp-face .ce{animation:none}.hp-floaty{display:none}}
+/* move a card to someone else (the top of a card's sheet) */
+.hp-move{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 8px}
+.hp-move>span{font-weight:700;color:var(--muted);font-size:.85rem;margin-right:2px}
+.hp-mv{display:flex;align-items:center;gap:6px;border:2px solid transparent;border-radius:999px;padding:3px 10px 3px 3px;background:var(--sunk,var(--sunk0));font:600 .9rem var(--display);color:var(--fg);white-space:nowrap;min-height:40px}
+.hp-mv .dot{width:30px;height:30px;font-size:.8rem}
+.hp-mv.on{border-color:var(--pop);background:color-mix(in srgb,var(--pop) 22%,var(--surface))}
