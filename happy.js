@@ -87,16 +87,22 @@
     return n;
   }
   const sortItems = list => [...list].sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (+(b.lastAt || b.createdAt) || 0) - (+(a.lastAt || a.createdAt) || 0));
-  const ptsTxt = p => ((+p || 0) < 0 ? "−" + Math.abs(+p) : (+p || 0)) + " point" + (Math.abs(+p || 0) === 1 ? "" : "s");
-  const badge = (p, never) => never ? `<span class="hp-pts neg">−${Math.abs(+p || 0)}</span>` : `<span class="hp-pts">+${+p || 0}</span>`;
+  /* "make maximum points to 1m, per tasks" (1 Dec 2026): a card gives up to 1,000,000 points. Big numbers get commas,
+     and the small badges and buttons say 25k or 1M so they still fit. */
+  const PTS_MAX = 1000000;
+  const clampPts = (v, d) => Math.max(1, Math.min(PTS_MAX, Math.round(+v || 0) || d));
+  const num = n => Math.round(+n || 0).toLocaleString("en-AU");
+  const sh0 = n => { const a = Math.abs(Math.round(+n || 0)), k = v => String(Math.round(v * 10) / 10); return a >= 1e6 ? k(a / 1e6) + "M" : a >= 1e4 ? k(a / 1e3) + "k" : num(a); };
+  const ptsTxt = p => ((+p || 0) < 0 ? "−" + num(Math.abs(+p)) : num(+p || 0)) + " point" + (Math.abs(+p || 0) === 1 ? "" : "s");
+  const badge = (p, never) => never ? `<span class="hp-pts neg">−${sh0(p)}</span>` : `<span class="hp-pts">+${sh0(p)}</span>`;
 
   function card(it) {
     const rep = it.row === "like" || it.row === "never" || it.row === "bound", done = it.done && !rep;
     const tag = done ? (it.row === "wish" ? "Came true" : "Reached") : it.row === "bound" ? (it.times || it.crossed ? "✓" + (+it.times || 0) + " ✗" + (+it.crossed || 0) : "Respect it") : rep && it.times ? (it.row === "never" ? "Happened " : "Done ") + it.times + "×" : it.row === "never" ? "Never!" : "";
-    return `<button class="hp-card${done ? " done" : ""}${it.row === "never" ? " never" : ""}" data-act="hpOpen" data-id="${esc(it.id)}">${artHtml(it.art)}${done ? `<span class="hp-tick" aria-hidden="true">✓</span>` : ""}<b>${esc(it.title)}</b><span class="hp-meta">${it.row === "bound" ? `<span class="hp-pts both">±${Math.abs(+it.pts || 0)}</span>` : badge(it.pts, it.row === "never")}${tag ? `<span>${esc(tag)}</span>` : ""}</span></button>`;
+    return `<button class="hp-card${done ? " done" : ""}${it.row === "never" ? " never" : ""}" data-act="hpOpen" data-id="${esc(it.id)}">${artHtml(it.art)}${done ? `<span class="hp-tick" aria-hidden="true">✓</span>` : ""}<b>${esc(it.title)}</b><span class="hp-meta">${it.row === "bound" ? `<span class="hp-pts both">±${sh0(it.pts)}</span>` : badge(it.pts, it.row === "never")}${tag ? `<span>${esc(tag)}</span>` : ""}</span></button>`;
   }
   function momentCard(c) {
-    return `<button class="hp-card moment" data-act="hpMoment" data-id="${esc(c.id)}">${artHtml(c.art)}<b>${esc(c.title)}</b><span class="hp-meta"><span class="hp-pts">+${+c.pts || 0}</span><span>${esc(pname(c.by))} · ${esc(ago(+c.at || 0))}</span></span></button>`;
+    return `<button class="hp-card moment" data-act="hpMoment" data-id="${esc(c.id)}">${artHtml(c.art)}<b>${esc(c.title)}</b><span class="hp-meta"><span class="hp-pts">+${sh0(c.pts)}</span><span>${esc(pname(c.by))} · ${esc(ago(+c.at || 0))}</span></span></button>`;
   }
   function row(to, key) {
     const r = ROWS[key], n = pname(to), list = sortItems(H().filter(x => +x.to === +to && x.row === key));
@@ -135,9 +141,9 @@
       <div class="hp-who" role="tablist">${order().map(id => `<button class="hp-person${id === +to ? " on" : ""}" role="tab" aria-selected="${id === +to}" data-act="hpWho" data-k="${id}">${dot(id)}<span>${esc(pname(id))}</span></button>`).join("")}</div>
       <div class="hp-titlerow"><h2 class="hp-title">Making ${esc(pname(to))} happy</h2>${buddy(to)}</div>
       <div class="hp-floaty" aria-hidden="true">${["💗", "✨", "💖", "🌸", "💕", "⭐"].map((h, i) => `<i style="--i:${i}">${h}</i>`).join("")}</div>
-      <div class="hp-score"><div><b class="num">${total}</b><span>happy points</span></div><div class="hp-week" aria-label="Points each day this week">${days.map(x => `<i style="height:${Math.round(8 + 52 * x.v / max)}%"${x.d === TODAY() ? ' class="today"' : ""} title="${esc(nice(x.d))}: ${x.v}"></i>`).join("")}</div></div>
-      ${byWho.length ? `<div class="hp-by">${byWho.map(x => `<span>${dot(x.id)}${esc(pname(x.id))} <b class="num">${x.v}</b></span>`).join("")}</div>` : `<p class="sub hp-tip">Pick a card below, do it, then tap it and press the big button. Everyone who helps gets the points.</p>`}
-      <div class="hp-level"><span class="hp-lvn">Lv ${lv.n}</span><div class="grow"><div class="row between"><b>${esc(pname(me))} · ${esc(lv.name)}</b><span class="sub num">${mine} pts${st ? " · 🔥 " + st + " day" + (st === 1 ? "" : "s") : ""}</span></div><div class="hp-bar"><i style="width:${pct}%"></i></div><span class="sub">${lv.to - mine} points to the next level</span></div></div>
+      <div class="hp-score"><div><b class="num">${num(total)}</b><span>happy points</span></div><div class="hp-week" aria-label="Points each day this week">${days.map(x => `<i style="height:${Math.round(8 + 52 * x.v / max)}%"${x.d === TODAY() ? ' class="today"' : ""} title="${esc(nice(x.d))}: ${x.v}"></i>`).join("")}</div></div>
+      ${byWho.length ? `<div class="hp-by">${byWho.map(x => `<span>${dot(x.id)}${esc(pname(x.id))} <b class="num">${num(x.v)}</b></span>`).join("")}</div>` : `<p class="sub hp-tip">Pick a card below, do it, then tap it and press the big button. Everyone who helps gets the points.</p>`}
+      <div class="hp-level"><span class="hp-lvn">Lv ${lv.n}</span><div class="grow"><div class="row between"><b>${esc(pname(me))} · ${esc(lv.name)}</b><span class="sub num">${num(mine)} pts${st ? " · 🔥 " + st + " day" + (st === 1 ? "" : "s") : ""}</span></div><div class="hp-bar"><i style="width:${pct}%"></i></div><span class="sub">${lv.to - mine} points to the next level</span></div></div>
     </section>`;
   }
   window.viewHappy = function () {
@@ -150,10 +156,11 @@
     const it = H().find(x => x.id === id); if (!it) return;
     const r = ROWS[it.row] || ROWS.like, never = it.row === "never", bound = it.row === "bound", done = it.done && it.row !== "like" && !never && !bound;
     const last = (it.row === "like" || never) && it.lastAt ? (never ? "Last happened " : "Last done ") + ago(+it.lastAt) + (it.times ? " · " + it.times + " time" + (it.times === 1 ? "" : "s") + " in all" : "") : "";
-    openSheet(`${sheetHead(esc(r.name))}<div class="hp-big">${artHtml(it.art, "live big")}</div>
+    const ids = order(), moveTo = ids.length > 1 ? `<div class="hp-move" role="group" aria-label="Move this card to"><span>Move to</span>${ids.map(pid => `<button type="button" class="hp-mv${pid === +it.to ? " on" : ""}" data-act="hpMove" data-id="${esc(it.id)}" data-k="${pid}" ${pid === +it.to ? 'aria-current="true"' : ""}>${dot(pid)}<span>${esc(pname(pid))}</span></button>`).join("")}</div>` : "";
+    openSheet(`${sheetHead(esc(r.name))}${moveTo}<div class="hp-big">${artHtml(it.art, "live big")}</div>
       <h2 class="hp-sheet-t">${esc(it.title)}</h2><p class="sub hp-c">${bound ? "Respecting it: +" + ptsTxt(it.pts) + " · crossing it: −" + ptsTxt(it.pts) + (it.times || it.crossed ? " · respected " + (+it.times || 0) + "×, crossed " + (+it.crossed || 0) + "×" : "") : never ? "Makes " + esc(pname(it.to)) + " upset · takes off " + ptsTxt(it.pts) : "For " + esc(pname(it.to)) + " · " + ptsTxt(it.pts)}${done ? " · " + (it.row === "wish" ? "Came true " : "Reached ") + esc(ago(+it.doneAt || 0)) + (it.doneBy != null ? " with " + esc(pname(it.doneBy)) : "") : ""}</p>
       ${it.note ? `<p class="hp-note">${esc(it.note)}</p>` : ""}${last ? `<p class="sub hp-c">${esc(last)}</p>` : ""}
-      ${done ? `<button class="ghost" data-act="hpReopen" data-id="${esc(it.id)}">Make it a ${it.row === "wish" ? "wish" : "goal"} again</button>` : bound ? `<div class="row" style="gap:8px"><button class="primary hp-go grow" data-act="hpDo" data-id="${esc(it.id)}">Respected it +${+it.pts || 0}</button><button class="primary hp-go bad grow" data-act="hpCross" data-id="${esc(it.id)}">Crossed it −${+it.pts || 0}</button></div>` : `<button class="primary hp-go${never ? " bad" : ""}" data-act="hpDo" data-id="${esc(it.id)}">${r.verb} ${never ? "−" : "+"}${+it.pts || 0}</button>`}
+      ${done ? `<button class="ghost" data-act="hpReopen" data-id="${esc(it.id)}">Make it a ${it.row === "wish" ? "wish" : "goal"} again</button>` : bound ? `<div class="row" style="gap:8px"><button class="primary hp-go grow" data-act="hpDo" data-id="${esc(it.id)}">Respected it +${sh0(it.pts)}</button><button class="primary hp-go bad grow" data-act="hpCross" data-id="${esc(it.id)}">Crossed it −${sh0(it.pts)}</button></div>` : `<button class="primary hp-go${never ? " bad" : ""}" data-act="hpDo" data-id="${esc(it.id)}">${r.verb} ${never ? "−" : "+"}${sh0(it.pts)}</button>`}
       <div class="row" style="gap:8px"><button class="ghost grow" data-act="hpEdit" data-id="${esc(it.id)}">Edit</button><button class="ghost grow hp-del" data-act="hpDel" data-id="${esc(it.id)}">Delete</button></div>`);
   }
   function editSheet(row, id, preset) {
@@ -161,11 +168,11 @@
     const cur = it || { row, title: preset.title || "", pts: preset.pts || ROWS[row].pts, art: preset.art || "", note: "" };
     const to = it ? +it.to : pageFor();
     let pick = cur.art || "", rowK = cur.row || "like";
-    openSheet(`${sheetHead(it ? "Edit card" : "New card for " + esc(pname(to)))}<form id="hpForm" class="stack" autocomplete="off">
+    openSheet(`${sheetHead(it ? "Edit card" : "New card for " + esc(pname(to)))}<form id="hpForm" class="stack" autocomplete="off" novalidate>
       <div class="hp-big small" id="hpPrev">${artHtml(pick || guessArt(cur.title, rowK), "live big")}</div>
       <label class="fld"><span>What is it?</span><input id="hpT" maxlength="80" value="${esc(cur.title)}" placeholder="${rowK === "wish" ? "e.g. A weekend at the beach" : rowK === "goal" ? "e.g. Walk 10,000 steps" : rowK === "never" ? "e.g. Leave wet towels on the bed" : rowK === "bound" ? "e.g. Knock before coming in" : "e.g. Fresh flowers"}" enterkeyhint="done"></label>
       <div class="chips hp-rowchips" id="hpRow">${Object.entries(ROWS).map(([k, v]) => `<button type="button" class="chip${k === rowK ? " on" : ""}" data-k="${k}">${v.name}</button>`).join("")}</div>
-      <label class="fld"><span id="hpPL">${rowK === "never" ? "Points it takes off" : rowK === "bound" ? "Points it gives or takes off" : "Points for doing it"}</span><div class="chips hp-ptschips">${[5, 10, 15, 20, 30, 50, 80, 100].map(p => `<button type="button" class="chip${+cur.pts === p ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}<input id="hpP" type="number" inputmode="numeric" min="1" max="1000" value="${+cur.pts || 10}" aria-label="Points"></div></label>
+      <label class="fld"><span id="hpPL">${rowK === "never" ? "Points it takes off" : rowK === "bound" ? "Points it gives or takes off" : "Points for doing it"}</span><div class="chips hp-ptschips">${[5, 10, 15, 20, 30, 50, 80, 100].map(p => `<button type="button" class="chip${+cur.pts === p ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}<input id="hpP" type="number" inputmode="numeric" min="1" max="${PTS_MAX}" value="${+cur.pts || 10}" aria-label="Points"></div></label>
       <div class="fld"><span>Picture</span><div class="hp-pics">${ART_KEYS.map(k => `<button type="button" class="${k === pick ? "on" : ""}" data-a="${k}" aria-label="${ARTS[k][0]}">${artHtml(k)}</button>`).join("")}</div></div>
       <label class="fld"><span>Note (optional)</span><input id="hpN" maxlength="140" value="${esc(cur.note || "")}" placeholder="e.g. Pink ones, not red"></label>
       <button class="primary" type="submit">${it ? "Save" : "Add card"}</button></form>`, sh => {
@@ -178,9 +185,9 @@
       sh.querySelector(".hp-pics").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; pick = b.dataset.a; sh.querySelectorAll(".hp-pics button").forEach(x => x.classList.toggle("on", x === b)); showPrev(); };
       f.onsubmit = e => {
         e.preventDefault(); const title = t.value.trim(); if (!title) { t.focus(); toast("Give it a name first"); return; }
-        const pts = Math.max(1, Math.min(1000, Math.round(+p.value || 0) || ROWS[rowK].pts)), art = pick || guessArt(title, rowK), note = sh.querySelector("#hpN").value.trim();
-        if (it) { ST.patch("happy", it.id, { title, pts, art, note, row: rowK }); closeSheet(); toast("Saved"); }
-        else { ST.add("happy", { to, row: rowK, title, pts, art, note, done: false, times: 0 }); closeSheet(); toast("Added to " + pname(to) + "'s " + ROWS[rowK].name.toLowerCase()); }
+        const pts = clampPts(p.value, ROWS[rowK].pts), art = pick || guessArt(title, rowK), note = sh.querySelector("#hpN").value.trim(), most = +p.value > PTS_MAX ? " · 1,000,000 points is the most" : "";
+        if (it) { ST.patch("happy", it.id, { title, pts, art, note, row: rowK }); closeSheet(); toast("Saved" + most); }
+        else { ST.add("happy", { to, row: rowK, title, pts, art, note, done: false, times: 0 }); closeSheet(); toast("Added to " + pname(to) + "'s " + ROWS[rowK].name.toLowerCase() + most); }
       };
       if (!it) setTimeout(() => { try { t.focus(); } catch (_) { } }, 60);
     });
@@ -189,21 +196,21 @@
     const c = C().find(x => x.id === id); if (!c) return;
     openSheet(`${sheetHead("Happy moment")}<div class="hp-big">${artHtml(c.art, "live big")}</div><h2 class="hp-sheet-t">${esc(c.title)}</h2>
       <p class="sub hp-c">For ${esc(pname(c.to))} · ${esc(pname(c.by))} ${(+c.pts || 0) < 0 ? "lost" : "got"} ${ptsTxt(Math.abs(+c.pts || 0))} · ${esc(new Date(+c.at || 0).toLocaleString("en-AU", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))}</p>
-      <button class="primary" data-act="hpAgain" data-id="${esc(c.id)}">Do it again +${+c.pts || 0}</button>
+      <button class="primary" data-act="hpAgain" data-id="${esc(c.id)}">Do it again +${sh0(c.pts)}</button>
       <button class="ghost hp-del" data-act="hpDelMoment" data-id="${esc(c.id)}">Remove this moment</button>`);
   }
   function logSheet() {
     const to = pageFor(); let pick = "";
-    openSheet(`${sheetHead("A happy moment for " + esc(pname(to)))}<form id="hpLogF" class="stack" autocomplete="off"><div class="hp-big small" id="hpPrev">${artHtml("heart", "live big")}</div>
+    openSheet(`${sheetHead("A happy moment for " + esc(pname(to)))}<form id="hpLogF" class="stack" autocomplete="off" novalidate><div class="hp-big small" id="hpPrev">${artHtml("heart", "live big")}</div>
       <label class="fld"><span>What happened?</span><input id="hpT" maxlength="80" placeholder="e.g. Made her laugh at dinner" enterkeyhint="done"></label>
-      <label class="fld"><span>Points</span><div class="chips hp-ptschips">${[5, 10, 15, 20, 30, 50].map(p => `<button type="button" class="chip${p === 10 ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}<input id="hpP" type="number" inputmode="numeric" min="1" max="1000" value="10" aria-label="Points"></div></label>
+      <label class="fld"><span>Points</span><div class="chips hp-ptschips">${[5, 10, 15, 20, 30, 50].map(p => `<button type="button" class="chip${p === 10 ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}<input id="hpP" type="number" inputmode="numeric" min="1" max="${PTS_MAX}" value="10" aria-label="Points"></div></label>
       <button class="primary" type="submit">Celebrate it</button></form>`, sh => {
       const t = sh.querySelector("#hpT"), p = sh.querySelector("#hpP"), prev = sh.querySelector("#hpPrev");
       t.oninput = () => { pick = guessArt(t.value); prev.innerHTML = artHtml(pick === "star" ? "heart" : pick, "live big"); };
       sh.querySelector(".hp-ptschips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; p.value = b.dataset.p; sh.querySelectorAll(".hp-ptschips .chip").forEach(c => c.classList.toggle("on", c === b)); };
       sh.querySelector("#hpLogF").onsubmit = e => {
         e.preventDefault(); const title = t.value.trim(); if (!title) { t.focus(); toast("Say what happened first"); return; }
-        const pts = Math.max(1, Math.min(1000, Math.round(+p.value || 10))), art = pick && pick !== "star" ? pick : "heart";
+        const pts = clampPts(p.value, 10), art = pick && pick !== "star" ? pick : "heart";
         closeSheet(); cheer({ to, item: null, title, row: "joy", art, pts });
       };
       setTimeout(() => { try { t.focus(); } catch (_) { } }, 60);
@@ -247,14 +254,14 @@
     const lvA = level(before), lvB = level(after), up = lvB.n > lvA.n, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const words = c.row === "wish" ? "A wish came true!" : c.row === "goal" ? "Goal reached!" : pname(c.to) + " is happy!";
     const el = document.createElement("div"); el.id = "hpCele"; el.className = "hp-cele"; el.setAttribute("role", "status");
-    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="hp-cele-card">${artHtml(c.art, "live huge")}<b class="hp-plus num">+0</b><p class="hp-words">${esc(words)}</p><p class="hp-sm">${esc(c.title)}</p>${up ? `<p class="hp-up">Level up! ${esc(pname(by))} is now ${esc(lvB.name)} ✨</p>` : `<p class="hp-sm">${esc(pname(by))} · Lv ${lvB.n} ${esc(lvB.name)} · ${after} pts</p>`}<span class="hp-tapclose">Tap to close</span></div>`;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="hp-cele-card">${artHtml(c.art, "live huge")}<b class="hp-plus num${Math.abs(+c.pts || 0) >= 100000 ? " long" : ""}">+0</b><p class="hp-words">${esc(words)}</p><p class="hp-sm">${esc(c.title)}</p>${up ? `<p class="hp-up">Level up! ${esc(pname(by))} is now ${esc(lvB.name)} ✨</p>` : `<p class="hp-sm">${esc(pname(by))} · Lv ${lvB.n} ${esc(lvB.name)} · ${after} pts</p>`}<span class="hp-tapclose">Tap to close</span></div>`;
     w.append(el);
     const close = () => { clearTimeout(celeT); el.classList.add("out"); setTimeout(() => el.remove(), 260); };
     el.onclick = close; celeT = setTimeout(close, up ? 5200 : 3800);
     chime(up);
     try { navigator.vibrate && navigator.vibrate(up ? [30, 40, 30, 40, 60] : 30); } catch (_) { }
     const plus = el.querySelector(".hp-plus"), pts = +c.pts || 0, t0 = performance.now(), dur = calm ? 1 : 700;
-    const tick = now => { const k = Math.min(1, (now - t0) / dur); plus.textContent = "+" + Math.round(pts * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    const tick = now => { const k = Math.min(1, (now - t0) / dur); plus.textContent = "+" + num(pts * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
     if (calm || !window.confetti || !confetti.create) return;
     try {
@@ -280,14 +287,14 @@
     const old = document.getElementById("hpCele"); if (old) old.remove();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, lv = level(after), faces = ["angry", "grr", "storm"];
     const el = document.createElement("div"); el.id = "hpCele"; el.className = "hp-cele grump"; el.setAttribute("role", "status");
-    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="hp-cele-card">${artHtml(faces.includes(c.art) ? c.art : "angry", "live huge")}<div class="hp-faces" aria-hidden="true">${faces.map(f => artHtml(f, "live")).join("")}</div><b class="hp-plus num">−0</b><p class="hp-words">Oh no! ${esc(pname(c.to))} is upset</p><p class="hp-sm">${esc(c.title)}</p><p class="hp-sm">${esc(pname(by))} · Lv ${lv.n} ${esc(lv.name)} · ${after} pts</p><span class="hp-tapclose">Tap to close</span></div>`;
+    el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="hp-cele-card">${artHtml(faces.includes(c.art) ? c.art : "angry", "live huge")}<div class="hp-faces" aria-hidden="true">${faces.map(f => artHtml(f, "live")).join("")}</div><b class="hp-plus num${Math.abs(+c.pts || 0) >= 100000 ? " long" : ""}">−0</b><p class="hp-words">Oh no! ${esc(pname(c.to))} is upset</p><p class="hp-sm">${esc(c.title)}</p><p class="hp-sm">${esc(pname(by))} · Lv ${lv.n} ${esc(lv.name)} · ${after} pts</p><span class="hp-tapclose">Tap to close</span></div>`;
     w.append(el);
     const close = () => { clearTimeout(celeT); el.classList.add("out"); setTimeout(() => el.remove(), 260); };
     el.onclick = close; celeT = setTimeout(close, 4200);
     grumble();
     try { navigator.vibrate && navigator.vibrate([200, 80, 200]); } catch (_) { }
     const plus = el.querySelector(".hp-plus"), pts = Math.abs(+c.pts || 0), t0 = performance.now(), dur = calm ? 1 : 700;
-    const tick = now => { const k = Math.min(1, (now - t0) / dur); plus.textContent = "−" + Math.round(pts * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
+    const tick = now => { const k = Math.min(1, (now - t0) / dur); plus.textContent = "−" + num(pts * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
     if (calm || !window.confetti || !confetti.create) return;
     try { const fire = confetti.create(el.querySelector("canvas"), { resize: true }), reds = ["#FF0000", "#E0101E", "#FF4D4D", "#B80C18"];
@@ -309,6 +316,12 @@
       case "hpCross": return doItem(id, true);
       case "hpReopen": { const it = H().find(x => x.id === id); if (!it) return; ST.patch("happy", id, { done: false, doneAt: null, doneBy: null }); closeSheet(); return toast("It's back on the list. The points stay"); }
       case "hpDel": { const it = H().find(x => x.id === id); if (!it) return; return armDel(a, "i" + id, () => { const keep = Object.assign({}, it); delete keep.id; ST.del("happy", id); closeSheet(); toast("Card deleted", "Undo", () => ST.put("happy", id, keep)); }); }
+      case "hpMove": { // the card and its happy moments go to the other person; Undo puts them back
+        const it = H().find(x => x.id === id), to = +a.dataset.k; if (!it || +it.to === to) return;
+        const from = +it.to, moms = C().filter(c => c.item === id && +c.to === from).map(c => c.id);
+        ST.patch("happy", id, { to }); moms.forEach(cid => ST.patch("cheers", cid, { to }));
+        closeSheet(); return toast("Moved to " + pname(to), "Undo", () => { ST.patch("happy", id, { to: from }); moms.forEach(cid => ST.patch("cheers", cid, { to: from })); toast("Moved back"); });
+      }
       case "hpMoment": return momentSheet(id);
       case "hpAgain": { const c0 = C().find(x => x.id === id); if (!c0) return; closeSheet(); const it = c0.item && H().find(x => x.id === c0.item); if (it && c0.row === "cross") return doItem(it.id, true); if (it && (it.row === "like" || it.row === "never" || it.row === "bound")) return doItem(it.id); return cheer({ to: +c0.to, item: c0.item || null, title: c0.title, row: c0.row || "joy", art: artOf(c0.art), pts: +c0.pts || 0 }); }
       case "hpDelMoment": { const c0 = C().find(x => x.id === id); if (!c0) return; return armDel(a, "m" + id, () => { const keep = Object.assign({}, c0); delete keep.id; ST.del("cheers", id); closeSheet(); toast("Moment removed", "Undo", () => ST.put("cheers", id, keep)); }); }
