@@ -16,19 +16,31 @@ const thisMonth=()=>TODAY().slice(0,7);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const peopleRaw=()=>SET().people||[];
-// shown with the youngest first, then the other parent, then the parent who set it up, unless the family picks another order
-const people=()=>{const raw=peopleRaw(),ord=SET().order;if(Array.isArray(ord)&&ord.length){const pos=id=>{const i=ord.indexOf(id);return i<0?99:i};return [...raw].sort((a,b)=>pos(a.id)-pos(b.id))}return [...raw].reverse()};
-const kidId=()=>(peopleRaw()[2]||peopleRaw()[peopleRaw().length-1])?.id||meId();
+/* A second profile of the same person ("Make dad home and work, 2 profile", 1 Dec 2026): a people[] entry with of = the id
+   of the person it belongs to. It has its own tasks, plans, happy cards and points, but it is not another family member:
+   it never signs in, joins, or counts as the child, and its reminders go to that person's phone. */
+const isAlt=p=>!!p&&p.of!=null&&+p.of!==+p.id&&peopleRaw().some(q=>q.id===+p.of);
+const baseRaw=()=>peopleRaw().filter(p=>!isAlt(p));
+const altsOf=id=>peopleRaw().filter(p=>isAlt(p)&&+p.of===+id);
+// shown with the youngest first, then the other parent, then the parent who set it up, unless the family picks another order.
+// A second profile comes straight after the person it belongs to.
+const people=()=>{const raw=peopleRaw(),base=raw.filter(p=>!isAlt(p)),ord=SET().order;let list;
+  if(Array.isArray(ord)&&ord.length){const pos=id=>{const i=ord.indexOf(id);return i<0?99:i};list=[...base].sort((a,b)=>pos(a.id)-pos(b.id))}else list=[...base].reverse();
+  const out=[];list.forEach(p=>{out.push(p);altsOf(p.id).forEach(a=>out.push(a))});raw.forEach(p=>{if(!out.includes(p))out.push(p)});return out};
+const kidId=()=>{const b=baseRaw();return (b[2]||b[b.length-1])?.id||meId()};
 const person=id=>people().find(p=>p.id===+id);
 const pname=id=>id==0?"Family":(person(id)?.name||"Someone");
+/* a first name for tight spots; "Dad (Work)" stays "Dad Work" so the two profiles can be told apart */
+const shortName=n=>{const m=String(n||"").match(/^(.*?)\s*\(([^)]+)\)\s*$/);return m?(m[1].split(/\s+/)[0]+" "+m[2]).trim():String(n||"").split(" ")[0]};
 const meId=()=>ST.me.personId||1;
 /* whose things come first on this phone: the person signed in, or the profile picked at the top right */
 const viewId=()=>{if(ST.mode==="cloud"){const v=+ST._localPref("view");if(v&&peopleRaw().some(p=>p.id===v))return v}return meId()};
 /* Another person's profile is in use on this phone (family accounts only). The family's shared things then go under that profile.
    Private things, and anything that needs a person's own agreement (a mood check, sharing location), stay with the person who is signed in. */
-const switched=()=>viewId()!==meId();
-const fromPhone=r=>r&&r.via!=null&&+r.via!==+(r.who??r.person??r.by)&&person(r.via)?" · from "+esc(pname(r.via))+"'s phone":"";
-const colorIdx=id=>id==0?0:((peopleRaw().findIndex(p=>p.id===+id)%3)+1)||0;
+const sameHuman=(a,b)=>{a=+a;b=+b;if(a===b)return true;const pa=person(a),pb=person(b);return (isAlt(pa)&&+pa.of===b)||(isAlt(pb)&&+pb.of===a)};
+const switched=()=>!sameHuman(viewId(),meId());   // the signed-in person's own Work profile is still them
+const fromPhone=r=>r&&r.via!=null&&!sameHuman(r.via,r.who??r.person??r.by)&&person(r.via)?" · from "+esc(pname(r.via))+"'s phone":"";
+const colorIdx=id=>{if(id==0)return 0;const p=person(id);if(isAlt(p))id=p.of;return ((baseRaw().findIndex(q=>q.id===+id)%3)+1)||0};
 const dot=id=>{const ph=id!=0&&photoOf(id);return `<span class="dot who-${colorIdx(id)}${ph?" ph ph-"+(+id):""}" aria-hidden="true">${id==0?"All":esc(pname(id).slice(0,1).toUpperCase())}</span>`};
 function money(n,sign){const v=Math.abs(n).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2});return (sign&&n<0?"−":sign&&n>0?"+":"")+(SET().currency||"$")+v}
 function nice(d){const t=TODAY();if(d===t)return"Today";if(d===addDays(t,1))return"Tomorrow";if(d===addDays(t,-1))return"Yesterday";return new Date(d+"T12:00:00").toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})}
@@ -117,7 +129,7 @@ function mineFirst(arr,item){
 function qaCard(){return `<section class="card qacard"><form id="qaForm" class="quick qa" autocomplete="off"><span class="qaic">${ICON.spark}</span><input id="qa" placeholder="Add anything…" aria-label="Quick add" enterkeyhint="done" autocomplete="off" autocorrect="on">${hasMic?`<button type="button" class="qamic" data-act="voice" aria-label="Speak">${ICON.mic}</button>`:""}<button type="submit">Add</button></form>
    <div id="qaPrev" class="qaprev" hidden></div><div class="qatip" id="qaTip" ${+(ST._localPref("qaUses")||0)>=3?"hidden":""}>Type or tap the microphone on your keyboard and just say it. The app works out if it's a task, event, shopping or spending.</div></section>`}
 function viewToday(){
-  const t=TODAY(),v=viewId(),kidView=peopleRaw().length>2&&v===kidId(),myStars=starsThisWeek()[v]||0;
+  const t=TODAY(),v=viewId(),kidView=baseRaw().length>2&&v===kidId(),myStars=starsThisWeek()[v]||0;
   const due=sortTasks(S().tasks.filter(x=>!x.done&&x.due&&x.due<=t));
   const hw=sortTasks(S().homework.filter(h=>!h.done&&h.due&&h.due<=addDays(t,1)));
   const ev=sortEv(evOn(t));
@@ -452,7 +464,7 @@ function mySharing(){return S().locations.some(l=>l.id===String(meId()))}
 function viewLocation(){
   const locs=S().locations;
   const sharing=mySharing();
-  const others=people().map(p=>{const l=locs.find(x=>x.id===String(p.id));
+  const others=people().filter(p=>!isAlt(p)).map(p=>{const l=locs.find(x=>x.id===String(p.id));
     return `<div class="item">${dot(p.id)}<div class="grow"><div class="t">${esc(p.name)}${p.id===meId()?(switched()?" (this phone)":" (you)"):""}</div><div class="m">${l?`Updated ${ago(l.at)} · within ${Math.round(l.acc||0)} m`:"Not sharing"}</div></div>${l?`<a class="mapl" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">Map</a>`:""}</div>`}).join("");
   return `${backBar()}
   <section class="card stack" style="gap:12px"><div class="row between"><div class="grow"><h2>${switched()?"Share this phone's location":"Share my location"}</h2><div class="sub">${switched()?"It shows as "+esc(pname(meId()))+"'s, because "+esc(pname(meId()))+" is signed in on this phone":"With "+(ST.mode==="cloud"?"your family":"this device only, until family sharing is set up")}</div></div>
@@ -589,7 +601,7 @@ function resultCard(s){
    <div class="two"><button class="ghost" data-act="moodSeen" data-id="${s.id}">Dismiss</button><button class="primary" data-act="moodShareResult" data-id="${s.id}">Share as my check-in</button></div></section>`;
 }
 function moodStartSheet(){
-  const ppl=people();
+  const ppl=people().filter(p=>!isAlt(p));
   openSheet(`${sheetHead("Who's in the room?")}<p class="sub" style="margin:0">Everyone you tick gets a request on their phone and must say yes before listening starts. Only start if everyone in the room has agreed.</p>
    <form id="f" class="stack" style="gap:6px">${ppl.map(p=>{const can=ST.mode==="local"?p.id===meId():(!!p.uid);return `<label class="checkrow" for="mp_${p.id}"><input type="checkbox" id="mp_${p.id}" value="${p.id}" ${p.id===meId()?"checked disabled":""} ${can?"":"disabled"}> ${dot(p.id)} <span class="grow">${esc(p.name)}${can?"":` <span class="sub">· needs Happy Home on their phone first</span>`}</span></label>`}).join("")}
    <div class="err" id="mp_err" hidden></div><button class="primary" type="submit">Send request</button></form>`,sh=>{
@@ -707,7 +719,7 @@ function viewFamilySetup(){
   <button class="link" data-act="signOut">Sign out (${esc(ST.me.email||"")})</button></div>`;
 }
 function viewClaim(){
-  const free=people().filter(p=>!p.uid);
+  const free=people().filter(p=>!p.uid&&!isAlt(p));
   return `<div class="auth"><h1>Which one are you?</h1><p class="sub" style="margin:0">Pick your name so tasks and check-ins show up as yours.</p>
    <div class="stack" style="gap:10px">${free.map(p=>`<button class="tile" data-act="claim" data-k="${p.id}" style="flex-direction:row;align-items:center">${dot(p.id)}<b>${esc(p.name)}</b></button>`).join("")||`<div class="card">Everyone's name is taken. Ask a family member to add you in Settings.</div>`}</div>
    <button class="link" data-act="signOut">Sign out</button></div>`;
@@ -731,7 +743,9 @@ function parseQuick(txt){
   m=s.match(/\$\s?(\d+(?:\.\d{1,2})?)/)||s.match(/\b(?:spent|paid)\s+\$?(\d+(?:\.\d{1,2})?)/i);
   if(m){out.kind="money";out.amount=+m[1];s=s.replace(m[0]," ").replace(/\b(spent|paid|bought|on|for)\b/gi," ");}
   // person
-  for(const p of people()){const first=p.name.split(/\s+/)[0],aka=String(p.aka||"").trim(),syn={mum:["mum","mom","mummy","mama"],dad:["dad","daddy","papa"]}[p.name.toLowerCase()]||[];for(const nm of [...new Set([p.name,first,aka,aka.split(/\s+/)[0],...syn])].filter(Boolean)){
+  for(const p of [...people()].sort((a,b)=>isAlt(b)-isAlt(a))){const bare=p.name.replace(/\s*\([^)]*\)\s*$/,"").trim()||p.name,tag=(p.name.match(/\(([^)]+)\)\s*$/)||[])[1],first=bare.split(/\s+/)[0],aka=String(p.aka||"").trim(),syn={mum:["mum","mom","mummy","mama"],dad:["dad","daddy","papa"]}[bare.toLowerCase()]||[];
+    const names=isAlt(p)?[p.name,...(tag?[bare+" "+tag,tag+" "+bare,bare+"'s "+tag]:[])]:[p.name,bare,first,aka,aka.split(/\s+/)[0],...syn];
+    for(const nm of [...new Set(names)].filter(Boolean)){
     if(new RegExp("\\b(?:pick\\s*up|drop\\s*off|collect|call|meet|ring|text|visit|help)\\s+"+reEsc(nm)+"\\b","i").test(s)){out.keepWho=p.id;break}
     const pos=new RegExp("\\s"+reEsc(nm)+"'s(?=\\s)","i");if(pos.test(s)){out.who=p.id;break}
     const re=new RegExp("\\s(?:for\\s+|with\\s+)?"+reEsc(nm)+"(?=\\s)","i");if(re.test(s)){out.who=p.id;s=s.replace(re," ");break}}
@@ -1167,7 +1181,7 @@ function nextUp(id){
 }
 /* the branch for things that belong to everyone: shared plans, dinner, shopping, bills, special days */
 function familyLeaves(){
-  const t=TODAY(),d0=new Date(),nowM=d0.getHours()*60+d0.getMinutes(),out=[],kidView=peopleRaw().length>2&&viewId()===kidId();
+  const t=TODAY(),d0=new Date(),nowM=d0.getHours()*60+d0.getMinutes(),out=[],kidView=baseRaw().length>2&&viewId()===kidId();
   sortEv(evOn(t).filter(e=>+e.who===0)).forEach(e=>out.push(evLeaf(e,nowM)));
   const meal=mealOn(t);
   out.push(meal?{k:"fam",st:"soon",ic:"🍽️",title:"Dinner: "+meal.title,meta:meal.cook?pname(meal.cook)+" is cooking":"Tonight",attr:`data-act="editMeal" data-d="${t}"`}:{k:"fam",st:"any",ic:"🍽️",title:"Dinner isn't planned yet",meta:"Tap to plan the week",attr:`data-go="meals"`});
@@ -1191,7 +1205,7 @@ function liveTree(){
   const all=data.reduce((a,d)=>({done:a.done+d.s.done,total:a.total+d.s.total}),{done:0,total:0});
   const sub=s=>s.left?s.left+" to do":s.total?"All done ✓":s.plans?s.plans+" plan"+(s.plans===1?"":"s"):"Free day";
   const top=`<div class="ftop"><button class="fhome${sel===null?" sel":""}" data-act="liveSel" data-k="home">${pring(all.total?all.done/all.total*100:0,`<span class="dot avatar homeic" aria-hidden="true">🏠</span>`)}<span class="fh-t"><b>Our day</b><span>${all.total?all.done+" of "+all.total+" done":"Nothing to tick off yet"}</span></span></button>
-   <div class="frow" style="--n:${ppl.length||1}">${data.map(d=>`<button class="fperson${sel===d.p.id?" sel":""}${busy.has(d.p.id)?" busy":""}" style="--pc:${pvar(d.p.id)}" data-act="liveSel" data-k="${d.p.id}" aria-pressed="${sel===d.p.id}">${pring(d.s.total?d.s.done/d.s.total*100:0,avatarHtml(d.p.id))}${d.s.late?`<i class="fbadge" title="${d.s.late} late">${d.s.late}</i>`:""}<b>${esc(d.p.name.split(" ")[0])}</b><span>${sub(d.s)}</span></button>`).join("")}</div></div>`;
+   <div class="frow" style="--n:${ppl.length||1}">${data.map(d=>`<button class="fperson${sel===d.p.id?" sel":""}${busy.has(d.p.id)?" busy":""}" style="--pc:${pvar(d.p.id)}" data-act="liveSel" data-k="${d.p.id}" aria-pressed="${sel===d.p.id}">${pring(d.s.total?d.s.done/d.s.total*100:0,avatarHtml(d.p.id))}${d.s.late?`<i class="fbadge" title="${d.s.late} late">${d.s.late}</i>`:""}<b>${esc(shortName(d.p.name))}</b><span>${sub(d.s)}</span></button>`).join("")}</div></div>`;
   const branch=(id,name,leaves,s,cap)=>{
     const open=sel===id||liveOpen[id],shown=open?leaves:leaves.slice(0,cap),more=leaves.length-shown.length,stars=id?tot[id]||0:0,bits=[];
     if(s&&s.total)bits.push(s.done+" of "+s.total+" done");if(s&&s.plans)bits.push(s.plans+" plan"+(s.plans===1?"":"s"));if(stars)bits.push("★ "+stars+" this week");
@@ -1212,7 +1226,7 @@ function feedItems(){
   S().learn.forEach(l=>{if(l.updated)out.push({at:l.updated,who:+l.who,c:"learn",txt:"practised Chinese",what:"🔥 "+(l.streak||1)+" day streak",em:"学"});if(l.pianoAt)out.push({at:l.pianoAt,who:+l.who,c:"piano",txt:"practised piano",what:Object.values(l.piano||{}).filter(Boolean).length+" song"+(Object.values(l.piano||{}).filter(Boolean).length===1?"":"s")+" played so far",em:"🎹"})});
   return out.sort((a,b)=>b.at-a.at);
 }
-function feedRow(f){return `<div class="item feedrow ${Date.now()-f.at<90e3?"fresh":""}">${dot(f.who)}<div class="grow"><div class="t"><b>${esc(pname(f.who).split(" ")[0])}</b> ${esc(f.txt)}</div><div class="m">${f.em} ${esc(String(f.what).slice(0,80))}${fromPhone(f)}</div></div><span class="sub fago">${ago(f.at)}</span></div>`}
+function feedRow(f){return `<div class="item feedrow ${Date.now()-f.at<90e3?"fresh":""}">${dot(f.who)}<div class="grow"><div class="t"><b>${esc(shortName(pname(f.who)))}</b> ${esc(f.txt)}</div><div class="m">${f.em} ${esc(String(f.what).slice(0,80))}${fromPhone(f)}</div></div><span class="sub fago">${ago(f.at)}</span></div>`}
 function liveFeedMini(){const f=feedItems().slice(0,4);return f.length?`<section class="card"><div class="row between"><h2>Just now</h2><button class="link" data-act="liveTab" data-k="feed">All activity</button></div><div class="list" style="margin-top:4px">${f.map(feedRow).join("")}</div></section>`:""}
 function liveFeed(){
   const f=feedItems().slice(0,60);let last="";
@@ -1241,7 +1255,8 @@ function viewDates(){
 
 /* ---------- profiles: whose things come first, and photos ---------- */
 const PHOTO_OK=/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const photoOf=id=>{const p=(S().profiles||[]).find(x=>x.id===String(id));return p&&PHOTO_OK.test(p.photo||"")&&p.photo.length<200000?p.photo:""};
+const photoOwn=id=>{const p=(S().profiles||[]).find(x=>x.id===String(id));return p&&PHOTO_OK.test(p.photo||"")&&p.photo.length<200000?p.photo:""};
+const photoOf=id=>{const own=photoOwn(id);if(own)return own;const p=person(id);return isAlt(p)?photoOwn(p.of):""};
 let photoSig="";
 function syncPhotos(){ // one style rule per person, so a photo is stored once and not repeated in every row
   const ps=peopleRaw().map(p=>[+p.id,photoOf(p.id)]).filter(x=>x[1]),sig=ps.map(x=>x[0]+":"+x[1].length+":"+x[1].slice(-24)).join("|");
@@ -1257,17 +1272,17 @@ function setView(id){
   listWho="mine";liveSel=null;liveOpen={};
 }
 function profileSheet(){
-  const v=viewId(),p=person(v)||{name:"Me"},cloud=ST.mode==="cloud",ph=photoOf(v),t=TODAY();
+  const v=viewId(),p=person(v)||{name:"Me"},cloud=ST.mode==="cloud",ph=photoOf(v),own=photoOwn(v),t=TODAY();
   const evs=evRange(t,addDays(t,6)).filter(e=>+e.who===v).length,todo=S().tasks.filter(x=>!x.done&&+x.who===v).length,hw=S().homework.filter(x=>!x.done&&+x.who===v).length,stars=starsThisWeek()[v]||0;
-  const whose=v===meId()?(cloud?"Signed in as "+esc(ST.me.email||""):"Using this phone"):"Using "+esc(p.name)+"'s profile on "+esc(pname(meId()))+"'s phone";
+  const whose=v===meId()?(cloud?"Signed in as "+esc(ST.me.email||""):"Using this phone"):!switched()?"Your second profile"+(cloud?" · signed in as "+esc(ST.me.email||""):""):"Using "+esc(p.name)+"'s profile on "+esc(pname(meId()))+"'s phone";
   openSheet(`${sheetHead("Profile")}
    <div class="profhead"><button type="button" class="dot avatar who-${colorIdx(v)}${ph?" ph ph-"+v:""}" id="pf_pic" aria-label="Change photo">${esc(p.name.slice(0,1).toUpperCase())}</button>
     <div class="grow"><h2>${esc(p.name)}</h2><div class="sub">${whose}</div></div></div>
    <input type="file" id="pf_file" accept="image/*" hidden>
-   ${ph?`<div class="two"><button class="primary" type="button" id="pf_change">Change photo</button><button class="ghost" type="button" id="pf_remove">Remove photo</button></div>`:`<button class="primary" type="button" id="pf_change">📷 Add a photo</button>`}
+   ${own?`<div class="two"><button class="primary" type="button" id="pf_change">Change photo</button><button class="ghost" type="button" id="pf_remove">Remove photo</button></div>`:`<button class="primary" type="button" id="pf_change">📷 Add a photo</button>`}
    <div class="trio"><div><div class="label">This week</div><div class="v num">${evs} plan${evs===1?"":"s"}</div></div><div><div class="label">To do</div><div class="v num">${todo+hw}</div></div><div><div class="label">Stars</div><div class="v num">★ ${stars}</div></div></div>
    ${peopleRaw().length>1?`<div class="label" style="margin-top:4px">Switch profile</div>
-   <div class="profpick">${people().map(q=>`<button type="button" class="pp ${q.id===v?"on":""}" data-act="viewAs" data-k="${q.id}">${dot(q.id)}<span>${esc(q.name)}</span>${cloud&&q.id===meId()?`<small>signed in</small>`:""}</button>`).join("")}</div>
+   <div class="profpick${people().length===4?" two":""}">${people().map(q=>`<button type="button" class="pp ${q.id===v?"on":""}" data-act="viewAs" data-k="${q.id}">${dot(q.id)}<span>${esc(q.name)}</span>${cloud&&q.id===meId()?`<small>signed in</small>`:""}</button>`).join("")}</div>
    <div class="sub">Tap a person to use the app as them on this phone. Their tasks, plans and stars come first, and notes, shopping and check-ins go under their name. Everything stays shared with the whole family.${cloud?" Private cards, the microphone mood check and location sharing stay with "+esc(pname(meId()))+", who is signed in here.":""}</div>
    ${cloud&&v!==meId()?`<button class="ghost" type="button" data-act="viewAs" data-k="${meId()}">Back to ${esc(pname(meId()))}'s profile</button>`:""}`:""}
    <div class="two"><button class="ghost" type="button" data-go="alarms">Alarms & reminders</button><button class="ghost" type="button" data-act="settings">Settings</button></div>`,sh=>{
@@ -1327,8 +1342,8 @@ const remindSelect=(val,usual)=>`<div class="field"><label for="f_rem">Remind</l
 const p2=n=>String(n).padStart(2,"0");
 function whenMinus(date,time,mins){const d=new Date(date+"T"+time+":00");d.setMinutes(d.getMinutes()-mins);return iso(d)+"T"+p2(d.getHours())+":"+p2(d.getMinutes())}
 const TIME_OK=/^([01]\d|2[0-3]):[0-5]\d$/;
-const adultIds=()=>{const k=kidId();return peopleRaw().length>2?peopleRaw().filter(p=>p.id!==k).map(p=>p.id):peopleRaw().map(p=>p.id)};
-function recips(who){who=+who||0;if(!who)return [];const k=kidId();return peopleRaw().length>2&&who===k&&nprefs().kids!==false?[k,...adultIds()]:[who]}
+const adultIds=()=>{const k=kidId(),b=baseRaw();return b.length>2?b.filter(p=>p.id!==k).map(p=>p.id):b.map(p=>p.id)};
+function recips(who){who=+who||0;if(!who)return [];const a=person(who);if(isAlt(a))who=+a.of;const k=kidId();return baseRaw().length>2&&who===k&&nprefs().kids!==false?[k,...adultIds()]:[who]}
 /* everything that should ring in the next days, as plain rows. The same list drives alarms inside the app and the phone notifications. */
 function buildAgenda(days){
   const P=nprefs(),t=TODAY(),end=addDays(t,days||7),out=[];
@@ -1342,8 +1357,8 @@ function buildAgenda(days){
   if(TIME_OK.test(P.bills||""))S().bills.forEach(b=>{if(!b.next||b.auto||b.next<t||b.next>end)return;add(`bl-${b.id}-${b.next}`,b.next+"T"+P.bills,adultIds(),`${b.name} is due today`,money(+b.amount||0)+" · tap to mark it paid","#bills")});
   (S().alarms||[]).forEach(a=>{if(a.on===false||!TIME_OK.test(a.time||""))return;const rep=Array.isArray(a.days)&&a.days.length;
     for(let d=t;d<=end;d=addDays(d,1)){if(rep?a.days.includes(dow(d)):a.date===d)add(`al-${a.id}-${d}-${a.time}`,d+"T"+a.time,recips(a.who),"⏰ "+(a.title||"Alarm"),`${tm(a.time)}${+a.who?" · "+pname(a.who):""}`,"#alarms")}});
-  if(TIME_OK.test(P.morning||""))for(let d=t;d<=end;d=addDays(d,1)){const evs=sortEv(evOn(d)),k=kidId(),three=peopleRaw().length>2;
-    peopleRaw().forEach(p=>{const mine=x=>+x.who===p.id,adult=three&&p.id!==k,bits=[];
+  if(TIME_OK.test(P.morning||""))for(let d=t;d<=end;d=addDays(d,1)){const evs=sortEv(evOn(d)),k=kidId(),three=baseRaw().length>2;
+    baseRaw().forEach(p=>{const ids=[p.id,...altsOf(p.id).map(a=>a.id)],mine=x=>ids.includes(+x.who),adult=three&&p.id!==k,bits=[];
       evs.filter(e=>mine(e)||+e.who===0).forEach(e=>bits.push((e.time?tm(e.time)+" ":"")+e.title));
       if(adult&&P.kids!==false)evs.filter(e=>+e.who===k).forEach(e=>bits.push(pname(k)+": "+(e.time?tm(e.time)+" ":"")+e.title));
       const tk=S().tasks.filter(x=>!x.done&&x.due===d&&mine(x)).length;if(tk)bits.push(tk+" thing"+(tk===1?"":"s")+" to do");
@@ -1492,7 +1507,7 @@ function viewAlarms(){
    <div class="field"><label for="np_ev">Events and classes: remind</label><select id="np_ev" data-pref="ev">${LEADS.filter(x=>x[0]>=0).map(([m,n])=>`<option value="${m}" ${+P.ev===m?"selected":""}>${n}</option>`).join("")}</select></div>
    <div class="two"><div class="field"><label for="np_am">Morning summary at</label><input id="np_am" type="time" data-pref="morning" value="${esc(P.morning||"")}"></div><div class="field"><label for="np_bl">Bills due: remind at</label><input id="np_bl" type="time" data-pref="bills" value="${esc(P.bills||"")}"></div></div>
    <div class="sub">Clear a time to switch that reminder off. Tasks and homework remind at their own time. You can change the reminder for one event when you edit it.</div>
-   ${peopleRaw().length>2?`<label class="checkrow" for="np_kids"><input type="checkbox" id="np_kids" data-pref="kids" ${P.kids!==false?"checked":""}> ${esc(adultIds().map(pname).join(" and "))} also get ${esc(pname(kidId()))}'s reminders</label>`:""}
+   ${baseRaw().length>2?`<label class="checkrow" for="np_kids"><input type="checkbox" id="np_kids" data-pref="kids" ${P.kids!==false?"checked":""}> ${esc(adultIds().map(pname).join(" and "))} also get ${esc(pname(kidId()))}'s reminders</label>`:""}
    <label class="checkrow" for="np_snd"><input type="checkbox" id="np_snd" data-pref="mute" ${ST._localPref("alarmMute")==="1"?"":"checked"}> Play a sound on this phone</label></section>
   <section class="card stack" style="gap:12px"><h2>Notifications on this phone</h2>${phone}
    ${cloud&&window.HHPush?`<div class="hr"></div><div class="row between"><div class="grow"><b>When the app is closed</b><div class="sub">${helper?(alive?"Helper is working · last checked "+ago(st.lastRun):st&&st.lastRun?"Helper last checked "+ago(st.lastRun)+". It may be paused.":"Code made. Waiting for the helper's first check (up to 15 minutes after the code is saved on GitHub).")+(mineSubs.length?" · "+mineSubs.length+" phone"+(mineSubs.length===1?"":"s")+" on":""):"Not set up yet. Until then, reminders ring only while Happy Home is open."}</div>${st&&st.lastError?`<div class="sub neg">${esc(String(st.lastError).slice(0,140))}</div>`:""}</div><button class="mini" data-act="notifier">${helper?"Manage":"Set up"}</button></div>
@@ -1722,6 +1737,19 @@ function roleNames(){
   ST.setSettings({people:raw.map((p,i)=>i<2&&p.name!==want[i]?Object.assign({},p,{name:want[i],aka:p.aka||p.name}):p),roleNames:1});
 }
 
+/* one-time, asked for on 1 Dec 2026: "Make dad home and work, 2 profile". Runs once on the phone of the parent who set up
+   the family, only for a family with its own piano home (the family that asked). Dad keeps everything as Dad (Home);
+   Dad (Work) is new and starts empty. Names can be changed in Settings. */
+let workBusy=false;
+function workProfile(){
+  const s=SET(),raw=peopleRaw();
+  if(workBusy||s.workProfile||!s.pianoHome||ST.mode!=="cloud"||ST.phase!=="ready"||!ST.settingsLive||!s.owner||s.owner!==ST.me.uid)return;
+  const dad=raw.find(p=>p.uid===s.owner);
+  if(!dad||isAlt(dad)||altsOf(dad.id).length||!/^dad$/i.test(String(dad.name||"").trim()))return;
+  workBusy=true;const nid=Math.max(0,...raw.map(p=>+p.id||0))+1;
+  ST.setSettings({people:[...raw.map(p=>p.id===dad.id?Object.assign({},p,{name:"Dad (Home)"}):p),{id:nid,name:"Dad (Work)",uid:null,of:dad.id}],workProfile:1});
+}
+
 /* ---------- render ---------- */
 const TITLES={happy:"Happy",signups:"Sign-ups",home:"Happy Home",today:"Today",calendar:"Calendar",lists:"Lists",money:"Money",more:"More",notes:"Notes",calc:"Calculator",location:"Location",wallet:"Wallet",mood:"Mood",bills:"Bills",meals:"Dinner plan",dates:"Dates",activities:"Activities",learn:"Chinese",piano:"Piano",alarms:"Alarms"};
 let rendering=false;
@@ -1933,7 +1961,7 @@ function settingsSheet(){
   openSheet(`${sheetHead("Settings")}
    <form id="f" class="stack" style="gap:12px">
     <div class="label">Family</div>
-    ${people().map(p=>`<div class="row">${dot(p.id)}<input id="p_${p.id}" class="grow" value="${esc(p.name)}" aria-label="Name" style="border:0;background:var(--sunk);border-radius:10px;padding:9px 12px">${cloud?`<span class="sub" style="width:64px;text-align:right">${p.uid?(p.uid===ST.me.uid?"You":"Joined"):"Not yet"}</span>`:""}</div>`).join("")}
+    ${people().map(p=>`<div class="row">${dot(p.id)}<input id="p_${p.id}" class="grow" value="${esc(p.name)}" aria-label="Name" style="border:0;background:var(--sunk);border-radius:10px;padding:9px 12px">${cloud?`<span class="sub" style="width:64px;text-align:right">${p.uid?(p.uid===ST.me.uid?"You":"Joined"):isAlt(p)?"2nd profile":"Not yet"}</span>`:""}</div>`).join("")}
     ${!cloud?`<div class="field"><label for="s_me">Who uses this phone?</label><select id="s_me">${whoOptions(meId())}</select></div>`:""}
     <div class="field"><label for="s_cur">Currency symbol</label><input id="s_cur" value="${esc(s.currency)}" maxlength="4"></div>
     <div class="field"><label for="s_cats">Spending categories (comma separated)</label><textarea id="s_cats" rows="2" style="border:0;background:var(--sunk);border-radius:10px;padding:10px 12px">${esc((s.categories||[]).join(", "))}</textarea></div>
@@ -2210,7 +2238,7 @@ ST.onChange(()=>{
   if(ST.phase==="ready"&&prevPhase!=="ready"){if(ST._localPref("shareLoc")==="1")startGeo();cleanupMoodSessions();refreshPush()}
   prevPhase=ST.phase;
   if(hadPending&&!ST.pending&&navigator.onLine&&wasOffline){wasOffline=false;setTimeout(()=>toast("All changes uploaded ✓"),300)}hadPending=ST.pending;
-  agendaDirty=true;roleNames();syncAgenda();
+  agendaDirty=true;roleNames();workProfile();syncAgenda();
   moodTick();render();pianoSheetPaint();
 });
 setInterval(()=>{if(tab==="mood"&&activeSession())render();moodTick()},1000);
@@ -2218,7 +2246,7 @@ setInterval(()=>{if((tab==="home"||tab==="today")&&!document.hidden&&!$("#sheetH
 setInterval(()=>{try{alarmTick()}catch(e){console.error(e)}},15000);
 /* what the piano page may use from the app */
 /* what the Happy page (happy.js) borrows from here */
-window.HHK={S,ST,SET,people,peopleRaw,pname,esc,dot,openSheet,closeSheet,sheetHead,toast,render:()=>render(),viewId,meId,iso,addDays,TODAY,ago,nice,party:()=>party()};
+window.HHK={S,ST,SET,people,peopleRaw,isAlt,pname,esc,dot,openSheet,closeSheet,sheetHead,toast,render:()=>render(),viewId,meId,iso,addDays,TODAY,ago,nice,party:()=>party()};
 window.HH={S,ST,pianoFrom:()=>Object.assign({},pianoLd),esc,toast,openSheet,closeSheet,sheetHead,pname,learnerId,pref:(k,v)=>v===undefined?ST._localPref(k):ST._localPref(k,String(v)),star:(n,title)=>learnStar(n,title),pianoProgress:()=>pianoClean(pianoWho()),savePianoProgress:savePiano,delUndo,go:t=>go(t),dot,
   ...(typeof ST.merge==="function"?{people:()=>people().map(p=>({id:p.id,name:p.name})),playerId:pianoWho,setPlayer:setPianoWho,pianoPlayed,pianoMove,pianoSheet}:{})};
 let autoPayDay=null;setInterval(()=>{if(ST.phase==="ready"&&autoPayDay!==TODAY()&&Date.now()-bootAt>6000){autoPayDay=TODAY();try{autoPayBills()}catch(e){}}},3000);

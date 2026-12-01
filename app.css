@@ -453,6 +453,7 @@ button,.tab,.chip,.dot,.label,.pill{-webkit-user-select:none;user-select:none;-w
 .profhead .dot{width:84px;height:84px;font-size:2rem;border:0;padding:0}
 .profhead h2{font-size:1.5rem}
 .profpick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.profpick.two{grid-template-columns:repeat(2,1fr)}
 .profpick .pp{border:2px solid transparent;background:var(--sunk);border-radius:16px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;color:var(--fg);min-width:0}
 .profpick .pp .dot{width:44px;height:44px;font-size:1.05rem}
 .profpick .pp span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

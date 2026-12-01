@@ -3,7 +3,7 @@ html[data-page="happy"],.tab[data-tab="happy"],.tile[data-go="happy"],[data-c="h
 html[data-page="happy"]{--emoji:"💖"}
 .hp-page{display:flex;flex-direction:column;gap:18px}
 .hp-hero{background:var(--surface);border-radius:var(--radius);padding:14px 14px 16px;box-shadow:var(--shadow);border:2px solid color-mix(in srgb,var(--pop) 45%,transparent)}
-.hp-who{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 10px;padding:2px}
+.hp-who{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px 10px;padding:2px}
 .hp-who::-webkit-scrollbar{display:none}
 .hp-person{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:5px 14px 5px 5px;background:var(--sunk,var(--sunk0));font:600 1rem var(--display);color:var(--fg);white-space:nowrap;min-height:44px}
 .hp-person.on{background:var(--pop);color:var(--ink);box-shadow:0 3px 0 color-mix(in srgb,var(--pop) 60%,#000)}
