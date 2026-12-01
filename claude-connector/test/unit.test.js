@@ -6,7 +6,7 @@ import { seal, unseal, pkceMatches, sha256base64url } from "../src/crypto.js";
 import { redirectAllowed } from "../src/oauth.js";
 import { handle } from "../src/handler.js";
 import { toValue, fromValue } from "../src/firebase.js";
-import { Family, namesOf, ALLOWED_COLLECTIONS } from "../src/family.js";
+import { Family, namesOf, ALLOWED_COLLECTIONS, familyZone } from "../src/family.js";
 import { TYPE_COLLECTION } from "../src/tools.js";
 import { nowTimeIn } from "../src/dates.js";
 
@@ -297,4 +297,13 @@ test("songs are read exactly as the app's piano page reads them", async () => {
     let s = ""; for (let j = Math.floor(rnd() * 30); j > 0; j--) s += bits[Math.floor(rnd() * bits.length)];
     assert.deepEqual(JSON.parse(JSON.stringify(parseSong(s))), JSON.parse(JSON.stringify(app(s))), JSON.stringify(s));
   }
+});
+
+test("time zone comes from the family's own settings, HH_TZ is only a fallback", () => {
+  assert.equal(familyZone({ tz: "Asia/Tokyo", push: { tz: "Europe/Paris" } }, { HH_TZ: "America/Chicago" }), "Asia/Tokyo");
+  assert.equal(familyZone({ push: { tz: "Europe/Paris" } }, { HH_TZ: "America/Chicago" }), "Europe/Paris");
+  assert.equal(familyZone({}, { HH_TZ: "America/Chicago" }), "America/Chicago");
+  assert.equal(familyZone({ tz: "Mars/Olympus", push: { tz: 5 } }, { HH_TZ: "../../etc" }), "UTC");
+  assert.equal(familyZone({ tz: "A".repeat(500) }, {}), "UTC");
+  assert.equal(familyZone(null), "UTC");
 });

@@ -2,7 +2,13 @@
 // exactly like the Happy Home app stores them. Maths is done at noon UTC so that
 // adding days never trips over daylight saving.
 
-export const DEFAULT_TZ = "Pacific/Guam";
+export const DEFAULT_TZ = "UTC";
+
+/** The zone name if it is a real one Intl knows, otherwise "". */
+export function okZone(tz) {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return "";
+  try { new Intl.DateTimeFormat("en-CA", { timeZone: tz }); return tz; } catch { return ""; }
+}
 
 export function todayIn(tz = DEFAULT_TZ, now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
