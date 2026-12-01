@@ -14,10 +14,15 @@ const ROLE_WORDS = { mum: ["mum", "mom", "mummy", "mama"], dad: ["dad", "daddy",
 // A parent the app never renamed, saved as Mummy or Daddy, is still the one "mum" or "dad" means.
 // (Not Mama or Papa: those are often a grandparent.)
 const PARENT_NAMES = { mum: ["mummy", "mumma", "mommy", "momma"], dad: ["daddy", "dada"] };
+// A second profile of the same person, like the app's "Dad (Work)" next to "Dad (Home)": a people entry with of = the id
+// of the person it belongs to. It is never the child, and plain "dad" means the main profile, not the second one.
+const isAlt = p => !!p && p.of != null && +p.of !== +p.id;
+const splitName = name => { const m = String(name ?? "").trim().match(/^(.*?)\s*\(([^)]+)\)\s*$/); return m && m[1] ? { bare: m[1].trim(), tag: m[2].trim() } : { bare: String(name ?? "").trim(), tag: "" }; };
 /** Everything a person may be called, in lower case: their name, their earlier name (aka), first names, and mum or dad words. */
 export function namesOf(p) {
-  const name = String(p.name ?? "").trim(), aka = String(p.aka ?? "").trim();
-  return [...new Set([name, name.split(/\s+/)[0], aka, aka.split(/\s+/)[0], ...(ROLE_WORDS[name.toLowerCase()] || [])].map(s => s.toLowerCase()).filter(s => s && !PRONOUNS.includes(s)))];
+  const name = String(p.name ?? "").trim(), aka = String(p.aka ?? "").trim(), { bare, tag } = splitName(name);
+  if (isAlt(p)) return [...new Set([name, ...(tag ? [`${bare} ${tag}`, `${tag} ${bare}`] : [])].map(s => s.toLowerCase()).filter(s => s && !PRONOUNS.includes(s)))];
+  return [...new Set([name, bare, bare.split(/\s+/)[0], aka, aka.split(/\s+/)[0], ...(ROLE_WORDS[bare.toLowerCase()] || [])].map(s => s.toLowerCase()).filter(s => s && !PRONOUNS.includes(s)))];
 }
 const akaOf = p => { const aka = String(p.aka ?? "").trim(); return aka && aka.toLowerCase() !== String(p.name ?? "").trim().toLowerCase() && !PRONOUNS.includes(aka.toLowerCase()) ? aka : ""; };
 
@@ -60,13 +65,18 @@ export class Family {
   col(name) { return ["families", this.fid, checkCol(name)]; }
   doc(name, id) { return ["families", this.fid, checkCol(name), id]; }
 
-  /** People in the app's display order (settings.order, else newest first). */
+  /** People in the app's display order (settings.order, else newest first), a second profile straight after its person. */
   get people() {
-    const ord = this.settings.order;
-    if (Array.isArray(ord) && ord.length) { const pos = id => { const i = ord.indexOf(id); return i < 0 ? 99 : i; }; return [...this.peopleRaw].sort((a, b) => pos(a.id) - pos(b.id)); }
-    return [...this.peopleRaw].reverse();
+    const raw = this.peopleRaw, alt = p => isAlt(p) && raw.some(q => q.id === +p.of), base = raw.filter(p => !alt(p)), ord = this.settings.order;
+    let list;
+    if (Array.isArray(ord) && ord.length) { const pos = id => { const i = ord.indexOf(id); return i < 0 ? 99 : i; }; list = [...base].sort((a, b) => pos(a.id) - pos(b.id)); }
+    else list = [...base].reverse();
+    const out = [];
+    list.forEach(p => { out.push(p); raw.forEach(a => { if (alt(a) && +a.of === p.id) out.push(a); }); });
+    raw.forEach(p => { if (!out.includes(p)) out.push(p); });
+    return out;
   }
-  get kidId() { const r = this.peopleRaw; return (r[2] || r[r.length - 1])?.id || this.meId; }
+  get kidId() { const r = this.peopleRaw.filter(p => !isAlt(p)); return (r[2] || r[r.length - 1])?.id || this.meId; }
   name(id) { if (+id === 0) return "Family"; return this.peopleRaw.find(p => p.id === +id)?.name || "Someone"; }
   get myName() { return this.myPersonId ? this.name(this.myPersonId) : null; }
   /** "Joey, Mum (also called Aiko), Dad (you, also called Old)" */
@@ -93,9 +103,10 @@ export class Family {
     if (!s) throw unknown();                                  // just "?" or "'s" names nobody
     const low = v => String(v ?? "").trim().toLowerCase();
     const people = this.peopleRaw.map(p => {
-      const name = low(p.name), extra = ROLE_WORDS[name] || [];
+      const name = low(p.name), bare = low(splitName(p.name).bare), extra = ROLE_WORDS[bare] || [];
       // For a part of a name, use real names only: "mo" is Molly, not Mum because of "mom".
-      return { id: p.id, name, aka: low(p.aka), first: name.split(/\s+/)[0], names: namesOf(p), partial: namesOf(p).filter(n => n === name || !extra.includes(n)) };
+      // A second profile ("Dad (Work)") answers only to its whole name, "dad work" or "work dad".
+      return { id: p.id, name, aka: isAlt(p) ? "" : low(p.aka), first: isAlt(p) ? name : bare.split(/\s+/)[0], names: namesOf(p), partial: namesOf(p).filter(n => n === name || !extra.includes(n)) };
     });
     const one = list => (list.length === 1 ? list[0].id : null);
     // Whole names first, then the current first name, then earlier first names and the mum and dad words,
