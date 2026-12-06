@@ -74,9 +74,9 @@ const ICON={
 Object.assign(ICON,window.HHCUTE||{});      // the cute, always-alive icons (cute.js) take the place of the plain ones
 /* ---------- view state ---------- */
 let tab="home", listTab="tasks", listWho="mine", moneyMonth=thisMonth(), calDay=TODAY(), calMonth=thisMonth(), cameFrom="more";
-const routes=["home","today","calendar","lists","happy","money","more","notes","calc","location","wallet","mood","bills","meals","dates","activities","learn","piano","alarms","signups"];
+const routes=["home","today","calendar","lists","happy","grow","money","more","notes","calc","location","wallet","mood","bills","meals","dates","activities","learn","piano","alarms","signups"];
 const routeOf=h=>h==="live"?"home":h; // the live view is the home page now
-const parentTab={lists:"more",today:"home",calendar:"more",money:"more",notes:"more",calc:"more",location:"more",wallet:"more",mood:"more",bills:"more",meals:"more",dates:"more",activities:"more",learn:"more",alarms:"more"};
+const parentTab={grow:"more",lists:"more",today:"home",calendar:"more",money:"more",notes:"more",calc:"more",location:"more",wallet:"more",mood:"more",bills:"more",meals:"more",dates:"more",activities:"more",learn:"more",alarms:"more"};
 if(routes.includes(routeOf(location.hash.slice(1))))tab=routeOf(location.hash.slice(1));
 /* "piano and happiness are home screen when first open, they switch between each opening like random" (27 Nov 2026):
    opening the app (not a reload, not a link to one page) starts on the Piano or the Happy page, picked at random */
@@ -284,6 +284,7 @@ function viewMore(){
   const tile=(go,icon,title,sub)=>`<button class="tile" data-go="${go}">${icon}<b>${title}</b><span>${sub}</span></button>`;
   const cards=allCards().length,t0=TODAY(),wk=evRange(t0,addDays(t0,6)).length,ms=monthStats(thisMonth()),sl=slotInfo(),na=(S().alarms||[]).filter(a=>a.on!==false).length;
   return `<div class="tiles">
+   ${window.growTileSub?tile("grow",'<span class="tilechar">🌱</span>',"Grow",growTileSub()):""}
    ${tile("lists",ICON.lists,"Lists",(()=>{const n=S().tasks.filter(t=>!t.done).length,sh=S().shopping.filter(x=>!x.done).length;return n||sh?n+" to do · "+sh+" to buy":"Tasks, shopping and homework"})())}
    ${tile("calendar",ICON.cal,"Calendar",wk?wk+" plan"+(wk===1?"":"s")+" this week":"Plans, classes and events")}
    ${tile("money",ICON.money,"Money",(ms.inc-ms.out<0?"−":"")+money(ms.inc-ms.out)+" left this month")}
@@ -1297,7 +1298,7 @@ function profileSheet(){
 }
 
 /* ---------- bottom bar: the fourth button is a shortcut that lasts a week ---------- */
-const NAV={lists:["Lists",()=>ICON.lists],calendar:["Calendar",()=>ICON.cal],money:["Money",()=>ICON.money],today:["Today",()=>ICON.sun],meals:["Dinner",()=>ICON.meal],notes:["Notes",()=>ICON.note],bills:["Bills",()=>ICON.bill],learn:["Chinese",()=>'<span class="tabchar">学</span>'],activities:["Classes",()=>ICON.swim],dates:["Dates",()=>ICON.cake],alarms:["Alarms",()=>ICON.bell],wallet:["Wallet",()=>ICON.wallet],mood:["Mood",()=>ICON.mood],calc:["Sums",()=>ICON.calc],location:["Where",()=>ICON.pin]};
+const NAV={grow:["Grow",()=>'<span class="tabchar">🌱</span>'],lists:["Lists",()=>ICON.lists],calendar:["Calendar",()=>ICON.cal],money:["Money",()=>ICON.money],today:["Today",()=>ICON.sun],meals:["Dinner",()=>ICON.meal],notes:["Notes",()=>ICON.note],bills:["Bills",()=>ICON.bill],learn:["Chinese",()=>'<span class="tabchar">学</span>'],activities:["Classes",()=>ICON.swim],dates:["Dates",()=>ICON.cake],alarms:["Alarms",()=>ICON.bell],wallet:["Wallet",()=>ICON.wallet],mood:["Mood",()=>ICON.mood],calc:["Sums",()=>ICON.calc],location:["Where",()=>ICON.pin]};
 const SLOT_POOL=["calendar","money","today","meals","notes","bills","learn","activities","dates","alarms"];
 function slotInfo(){
   let pick=null;try{pick=JSON.parse(ST._localPref("slot")||"null")}catch(e){}
@@ -1329,6 +1330,7 @@ function viewHomeLive(){
    <button class="tile gotoday" data-go="today"><span class="label">☀️ Today</span><b>${n?n+" thing"+(n===1?"":"s")+" for "+(v===meId()?"you":esc(pname(v))):"All clear"}</b><span>${next?"Next: "+esc(next.title)+" · "+tm(next.time):"Open today's plan"} ›</span></button>
    <button class="tile gocal" data-go="calendar"><span class="label">📅 Calendar</span><b>${now.toLocaleDateString("en-AU",{weekday:"short",day:"numeric",month:"short"})}</b><span>${wk} plan${wk===1?"":"s"} this week ›</span></button>
   </div>
+  ${window.growHomeStrip?growHomeStrip():""}
   <div class="livebar"><span class="livedot"></span>Live · updates the moment anyone changes something</div>
   ${seg}${liveTab==="tree"?liveTree()+qaCard()+boardCard()+liveFeedMini():liveFeed()}`;
 }
@@ -1761,7 +1763,7 @@ function workProfile(){
 }
 
 /* ---------- render ---------- */
-const TITLES={happy:"Happy",signups:"Sign-ups",home:"Happy Home",today:"Today",calendar:"Calendar",lists:"Lists",money:"Money",more:"More",notes:"Notes",calc:"Calculator",location:"Location",wallet:"Wallet",mood:"Mood",bills:"Bills",meals:"Dinner plan",dates:"Dates",activities:"Activities",learn:"Chinese",piano:"Piano",alarms:"Alarms"};
+const TITLES={happy:"Happy",grow:"Grow",signups:"Sign-ups",home:"Happy Home",today:"Today",calendar:"Calendar",lists:"Lists",money:"Money",more:"More",notes:"Notes",calc:"Calculator",location:"Location",wallet:"Wallet",mood:"Mood",bills:"Bills",meals:"Dinner plan",dates:"Dates",activities:"Activities",learn:"Chinese",piano:"Piano",alarms:"Alarms"};
 let rendering=false;
 /* the bright look: every page wears its own colour (theme.css reads html[data-page]) */
 function paintPage(pg,again){const de=document.documentElement;if(de.dataset.page===pg&&!again)return;de.dataset.page=pg;
@@ -1824,8 +1826,8 @@ function render(){
     $("#subtitle").textContent=tab==="home"?hello():tab==="today"?new Date().toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"}):"";
     /* rows that swipe sideways keep their place when the page is drawn again, and an unchanged Happy page is not redrawn
        at all, so a swipe that is still gliding is never cut short */
-    {const vw=$("#view"),xs=[...vw.querySelectorAll("[data-keepx]")].map(e=>[e.dataset.keepx,e.scrollLeft]),html=alarmBanner()+syncBar()+{happy:()=>window.viewHappy?viewHappy():"",home:viewHomeLive,today:viewToday,calendar:viewCalendar,lists:viewLists,money:viewMoney,more:viewMore,notes:viewNotes,calc:viewCalc,location:viewLocation,wallet:viewWallet,mood:viewMood,bills:viewBills,signups:viewSignups,meals:viewMeals,dates:viewDates,activities:viewActivities,learn:viewLearn,piano:viewPianoPage,alarms:viewAlarms}[tab]();
-     if(!(tab==="happy"&&vw._h===html&&vw.querySelector(".hp-page"))){vw.innerHTML=html;vw._h=html;xs.forEach(([k,x])=>{if(!x)return;const e=vw.querySelector('[data-keepx="'+k+'"]');if(e)e.scrollLeft=x})}}
+    {const vw=$("#view"),xs=[...vw.querySelectorAll("[data-keepx]")].map(e=>[e.dataset.keepx,e.scrollLeft]),html=alarmBanner()+syncBar()+{happy:()=>window.viewHappy?viewHappy():"",grow:()=>window.viewGrow?viewGrow():"",home:viewHomeLive,today:viewToday,calendar:viewCalendar,lists:viewLists,money:viewMoney,more:viewMore,notes:viewNotes,calc:viewCalc,location:viewLocation,wallet:viewWallet,mood:viewMood,bills:viewBills,signups:viewSignups,meals:viewMeals,dates:viewDates,activities:viewActivities,learn:viewLearn,piano:viewPianoPage,alarms:viewAlarms}[tab]();
+     if(!((tab==="happy"&&vw.querySelector(".hp-page")||tab==="grow"&&vw.querySelector(".gr-page"))&&vw._h===html)){vw.innerHTML=html;vw._h=html;xs.forEach(([k,x])=>{if(!x)return;const e=vw.querySelector('[data-keepx="'+k+'"]');if(e)e.scrollLeft=x})}}
     setActive();
     if(shopVal&&$("#shopInput"))$("#shopInput").value=shopVal; if(shopFocus&&$("#shopInput"))$("#shopInput").focus();
     if(noteVal&&$("#moodNote"))$("#moodNote").value=noteVal;if(qVal&&$("#qa")){$("#qa").value=qVal;showQuick()}if(qFocus&&$("#qa"))$("#qa").focus();if(bVal&&$("#boardIn"))$("#boardIn").value=bVal;if(bFocus&&$("#boardIn"))$("#boardIn").focus();
@@ -2095,6 +2097,7 @@ document.addEventListener("click",e=>{
   const tb=e.target.closest(".tab");if(tb){go(tb.dataset.tab);return}
   const a=e.target.closest("[data-act]");if(!a)return;const id=a.dataset.id,act=a.dataset.act;
   if(act.slice(0,2)==="hp"&&window.hpAct){hpAct(act,a,e);return}
+  if(act.slice(0,2)==="gr"&&window.grAct){grAct(act,a,e);return}
   const flip=(col,msg)=>{const t=S()[col].find(x=>x.id===id);if(!t)return;ST.patch(col,id,{done:!t.done,doneAt:t.done?null:Date.now()});if(!t.done){if(msg)toast(msg);if(col!=="shopping")party()}return t};
   switch(act){
     case"close":return closeSheet();
@@ -2256,7 +2259,8 @@ setInterval(()=>{if((tab==="home"||tab==="today")&&!document.hidden&&!$("#sheetH
 setInterval(()=>{try{alarmTick()}catch(e){console.error(e)}},15000);
 /* what the piano page may use from the app */
 /* what the Happy page (happy.js) borrows from here */
-window.HHK={S,ST,SET,people,peopleRaw,isAlt,pname,esc,dot,openSheet,closeSheet,sheetHead,toast,render:()=>render(),viewId,meId,iso,addDays,TODAY,ago,nice,party:()=>party()};
+window.HHK={S,ST,SET,people,peopleRaw,isAlt,pname,esc,dot,openSheet,closeSheet,sheetHead,toast,render:()=>render(),viewId,meId,iso,addDays,TODAY,ago,nice,party:()=>party(),
+  baseRaw,kidId,tabBack,switched,go:t=>go(t)};
 window.HH={S,ST,pianoFrom:()=>Object.assign({},pianoLd),esc,toast,openSheet,closeSheet,sheetHead,pname,learnerId,pref:(k,v)=>v===undefined?ST._localPref(k):ST._localPref(k,String(v)),star:(n,title)=>learnStar(n,title),pianoProgress:()=>pianoClean(pianoWho()),savePianoProgress:savePiano,delUndo,go:t=>go(t),dot,
   ...(typeof ST.merge==="function"?{people:()=>people().map(p=>({id:p.id,name:p.name})),playerId:pianoWho,setPlayer:setPianoWho,pianoPlayed,pianoMove,pianoSheet}:{})};
 let autoPayDay=null;setInterval(()=>{if(ST.phase==="ready"&&autoPayDay!==TODAY()&&Date.now()-bootAt>6000){autoPayDay=TODAY();try{autoPayBills()}catch(e){}}},3000);

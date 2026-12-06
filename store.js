@@ -7,8 +7,8 @@
   "use strict";
   const LOCAL_KEY = "happyhome.v2";
   const FAMILY_COLS = ["tasks", "events", "tx", "shopping", "homework", "notes", "wallet", "moods", "locations", "moodSessions", "bills", "meals", "countdowns", "shopFreq", "stars", "learn", "board", "alarms", "profiles", "songs", "notify", "pushSubs", "plays", "recs", "happy", "cheers"];
-  const PRIVATE_COLS = ["myWallet", "myMoodResults"]; // stored under users/{uid}/
-  const PRIVATE_PATH = { myWallet: "wallet", myMoodResults: "moodResults" };
+  const PRIVATE_COLS = ["myWallet", "myMoodResults", "myGrow"]; // stored under users/{uid}/
+  const PRIVATE_PATH = { myWallet: "wallet", myMoodResults: "moodResults", myGrow: "grow" }; // myGrow: the Grow page's own goals (grow.js)
   const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
   const defaults = () => ({

@@ -333,5 +333,6 @@
   // the page opens on Mum each time it is opened from the bottom bar
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest('.tab[data-tab="happy"]')) forId = null; }, true);
   window.hpArts = ART_KEYS; // for tests
+  window.HHJoy = { level, pointsBy, chime }; // the Grow page (grow.js) shares the same points, levels and chime
   if (location.hash.replace("#", "") === "happy") render(); // the page was opened before this file had loaded
 })();

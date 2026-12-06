@@ -1,0 +1,79 @@
+/* Grow page: today's lesson, private goals and rows of lesson cards. Reuses the Happy page's rows, cards, level bar
+   and celebration (happy.css), and adds its own bits here. Colours from a lesson's topic come in as --g1 (light) and
+   --g2 (bright); text on them is always the dark ink, which reads well on both. */
+html[data-page="grow"],.tab[data-tab="grow"],.tile[data-go="grow"],.slotgrid [data-k="grow"],[data-c="grow"]{--pop:var(--green);--tone:var(--green-t)}
+html[data-page="grow"]{--emoji:"🌱"}
+.gr-page{display:flex;flex-direction:column;gap:18px}
+.gr-hero{position:relative}
+.gr-titlerow{display:flex;align-items:center;gap:10px}
+.gr-titlerow .grow{min-width:0}
+.gr-titlerow .hp-title{margin:2px 0 4px}
+.gr-lead{margin:0;line-height:1.35}
+.gr-plant{flex:none;width:84px;height:84px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gr-plant svg{display:block;width:100%;height:100%;overflow:visible}
+.gr-sway{transform-origin:50px 62px;animation:grSway 3.4s ease-in-out infinite}
+.gr-bloom{transform-origin:50px 21px;animation:grSpin 9s linear infinite}
+@keyframes grSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes grSpin{to{transform:rotate(360deg)}}
+.gr-say{top:96px}
+.gr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.gr-stats>div{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-radius:16px;background:var(--sunk,var(--sunk0));min-width:0}
+.gr-stats b{font:700 1.45rem/1.1 var(--display);color:var(--tone);white-space:nowrap}
+.gr-stats span{font-size:.78rem;line-height:1.2;color:var(--muted);font-weight:600}
+/* today's lesson */
+.gr-today{position:relative;overflow:hidden;background:var(--surface);border-radius:var(--radius);padding:18px 14px 16px;box-shadow:var(--shadow);border:3px solid var(--g2)}
+.gr-today::before{content:"";position:absolute;inset:0 0 auto;height:7px;background:linear-gradient(90deg,var(--g1),var(--g2))}
+.gr-th{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gr-tag{background:var(--g2);color:var(--ink);font:700 .85rem var(--display);padding:4px 11px;border-radius:999px}
+.gr-today.done .gr-tag{background:var(--good-fill)}
+.gr-topic{border:0;border-radius:999px;padding:5px 11px;background:var(--sunk,var(--sunk0));color:var(--fg);font:600 .85rem var(--body);min-height:32px}
+.gr-tbody{display:flex;align-items:center;gap:12px;margin:12px 0 4px}
+.gr-tbody .gr-pic{width:78px;flex:none;border-radius:18px}
+.gr-tbody h2{font:700 1.4rem/1.15 var(--display);margin:0;min-width:0}
+.gr-learn{margin:6px 0 12px;padding-left:1.25em;display:flex;flex-direction:column;gap:7px;font-size:1.05rem;line-height:1.4}
+.gr-learn li::marker{color:var(--tone)}
+.gr-try{background:color-mix(in srgb,var(--pop) 14%,var(--surface));border:2px dashed color-mix(in srgb,var(--pop) 75%,transparent);border-radius:16px;padding:10px 12px}
+.gr-try>b{display:block;font:700 .82rem var(--display);color:var(--tone);text-transform:uppercase;letter-spacing:.05em}
+.gr-try>p{margin:3px 0 0;font:600 1.12rem/1.35 var(--display)}
+.gr-try .link{margin-top:4px}
+.gr-well{margin:10px 0 0;font-weight:700;color:var(--good)}
+.gr-btns{gap:8px;margin-top:14px;align-items:stretch}
+.gr-btns .hp-go{margin:0}
+.gr-skip{flex:none;padding-inline:16px;margin:0}
+/* emoji pictures on the Happy page's square cards */
+.hp-art.gr-pic{display:grid;place-items:center;container-type:inline-size}
+.gr-pic i{font-style:normal;line-height:1;font-size:2.8rem;font-size:50cqi;filter:drop-shadow(0 3px 0 rgba(0,0,0,.12))}
+.gr-les.now .hp-art{outline:4px solid var(--pop);outline-offset:2px}
+.gr-now{position:absolute;top:8px;left:8px;background:var(--ink);color:#fff;font:700 .72rem var(--body);border-radius:999px;padding:3px 9px}
+.gr-goal.done .hp-art{filter:saturate(.8)}
+.gr-note{margin:0}
+.gr-lock{margin:-6px 0 0}
+.gr-allh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:-6px}
+.gr-allh h2{font:700 1.35rem var(--display);margin:0}
+.gr-set{margin:0}
+.gr-foot{text-align:center;margin:4px 6px 0;font-size:.8rem;line-height:1.35}
+/* sheets */
+.gr-week{display:flex;justify-content:center;gap:8px;margin:6px 0 2px}
+.gr-week>span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:.75rem;font-weight:700;color:var(--muted)}
+.gr-week i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;color:var(--ink);background:var(--sunk,var(--sunk0))}
+.gr-week .on i{background:var(--good-fill)}
+.gr-week .today i{outline:3px solid var(--pop);outline-offset:1px}
+.gr-gotit{font-weight:700}
+.gr-ideas{flex-wrap:wrap;overflow:visible}
+.gr-emos{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-top:6px}
+.gr-emos button{font-size:1.55rem;height:48px;padding:0;border-radius:12px;border:3px solid transparent;background:var(--sunk,var(--sunk0))}
+.gr-emos button.on{border-color:var(--fg);background:var(--surface)}
+.gr-focus{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gr-focus button{display:flex;align-items:center;gap:8px;text-align:left;min-height:58px;padding:8px 10px;border-radius:16px;border:3px solid transparent;background:var(--g1);color:var(--ink);font:600 .95rem/1.2 var(--display)}
+.gr-focus button>span{font-size:1.5rem;flex:none}
+.gr-focus button.on{background:var(--g2);border-color:var(--ink)}
+.gr-focus button.on::after{content:"✓";margin-left:auto;font-weight:900;font-size:1.1rem}
+/* the slim strip on Home */
+.gr-strip{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:var(--radius);padding:10px 14px;text-align:left;color:var(--ink);background:linear-gradient(135deg,var(--g1),var(--g2));box-shadow:0 4px 0 color-mix(in srgb,var(--g2) 55%,#000);-webkit-tap-highlight-color:transparent}
+.gr-strip:active{transform:translateY(2px);box-shadow:0 2px 0 color-mix(in srgb,var(--g2) 55%,#000)}
+.gr-strip .grow{min-width:0;display:flex;flex-direction:column}
+.gr-se{font-size:2rem;line-height:1;flex:none}
+.gr-sl{font:700 .74rem var(--body);text-transform:uppercase;letter-spacing:.05em}
+.gr-strip b{font:700 1.05rem/1.2 var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gr-sgo{font:700 1.7rem/1 var(--display);flex:none}
+@media (prefers-reduced-motion: reduce){.gr-sway,.gr-bloom{animation:none}}
