@@ -4,7 +4,8 @@
    Nothing secret is in this app. The chat's address ("Chat home") is kept in the family's settings, which only the
    family can read, and only the person who made the family sees the Chat tile. Opening Chat sends this account's own
    Happy Home sign-in to that address; it answers only for an account with two-step sign-in that was allowed there, with
-   a short chat-only pass, the chat's code and its look. The API keys never leave that server.
+   a short chat pass, the chat's code and its look. Keys can be added or changed here too, but are never sent back to
+   any browser.
    The chat is drawn inside its own shadow root, so it looks exactly like the original and the app's look stays apart. */
 (function () {
   "use strict";
@@ -41,7 +42,7 @@
         call: (n, d) => FN.httpsCallable(fns, n)(d).then(r => r.data),
         callLong: (n, d) => FN.httpsCallable(fns, n, { timeout: 3600e3 })(d).then(r => r.data),
         errText: e => String((e && e.message) || e || "Something went wrong.").replace(/^Firebase: |\s*\(.*\)\.?$/g, ""),
-        shown, openSettings: () => toast("Keys and AI settings are changed on the site: Settings > AI."),
+        shown, openSettings: () => { pane = "keys"; paint(); },   // the same AI settings as the site, here
         bottom: () => { const n = document.querySelector("nav.tabs"); return n && !n.hidden ? n.getBoundingClientRect().height : 0; } });
       return { css: L.css || "" };
     })().catch(e => { loading = null; throw e; });
