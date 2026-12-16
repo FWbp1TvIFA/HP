@@ -16,8 +16,8 @@
   // built in, so nothing has to be pasted (Old, 16 Dec 2026: "can't find it"); Settings > Chat home can still point elsewhere
   const HOME = "https://australia-southeast1-melomancecivil-7nhir.cloudfunctions.net/hhLink";
   const home = () => { const h = ST.mode === "cloud" && ST.phase === "ready" ? (S().settings || {}).chatHome : ""; return typeof h === "string" && HOME_RE.test(h) ? h : HOME; };
-  // the person who made the family, or any account with two-step sign-in on (Chat needs it anyway)
-  const mine = () => ST.mode === "cloud" && ST.phase === "ready" && !!ST.me.uid && ((S().settings || {}).owner === ST.me.uid || ST.twoStepOn());
+  // every signed-in account sees it (Old, 16 Dec 2026: "Whete a chat?"); the chat's server decides who gets in and says why
+  const mine = () => ST.mode === "cloud" && ST.phase === "ready" && !!ST.me.uid;
   const clean = v => { v = String(v || "").trim().replace(/[?#].*$/, "").replace(/\/+$/, ""); if (!v) return ""; if (!/^https:\/\//.test(v)) v = "https://" + v.replace(/^[a-z]+:\/*/i, ""); return HOME_RE.test(v) ? v : null; };
 
   // one host element for the life of the page: the chat is drawn once and moved back in when Chat is opened again

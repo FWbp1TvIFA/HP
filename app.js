@@ -253,7 +253,7 @@ function viewMoney(){
   const cats=Array.from(new Set([...Object.keys(budgets),...Object.keys(m.byCat)]));
   const tx=S().tx.filter(x=>monthKey(x.date)===moneyMonth).sort((a,b)=>b.date.localeCompare(a.date));
   const byWho=people().map(p=>({p,v:tx.filter(x=>x.type==="out"&&x.who===p.id).reduce((a,x)=>a+x.amount,0)}));
-  return `${tabBack("money")}<div class="row between"><button class="iconbtn" data-act="mPrev" aria-label="Previous month">‹</button><h2>${label}</h2><button class="iconbtn" data-act="mNext" aria-label="Next month">›</button></div>
+  return `${tabBack("money")}${window.HHChat&&HHChat.can()?`<button class="tile" data-go="chat" style="width:100%;text-align:left"><span class="label">Chat</span><b>💬 Ask Kimi or Claude</b><span>Same chat, keys and notes as your site</span></button>`:""}<div class="row between"><button class="iconbtn" data-act="mPrev" aria-label="Previous month">‹</button><h2>${label}</h2><button class="iconbtn" data-act="mNext" aria-label="Next month">›</button></div>
   <section class="card"><div class="trio"><div><div class="label">In</div><div class="v num pos">${money(m.inc)}</div></div><div><div class="label">Spent</div><div class="v num">${money(m.out)}</div></div><div><div class="label">Left</div><div class="v num ${m.inc-m.out<0?"neg":""}">${money(m.inc-m.out)}</div></div></div>
    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:14px">${byWho.map(x=>`<span class="row" style="gap:6px">${dot(x.p.id)}<span class="sub num">${esc(x.p.name)} spent ${money(x.v)}</span></span>`).join("")}</div></section>
   ${trendCard()}
@@ -1300,7 +1300,7 @@ function profileSheet(){
 }
 
 /* ---------- bottom bar: the fourth button is a shortcut that lasts a week ---------- */
-const NAV={grow:["Grow",()=>'<span class="tabchar">🌱</span>'],lists:["Lists",()=>ICON.lists],calendar:["Calendar",()=>ICON.cal],money:["Money",()=>ICON.money],today:["Today",()=>ICON.sun],meals:["Dinner",()=>ICON.meal],notes:["Notes",()=>ICON.note],bills:["Bills",()=>ICON.bill],learn:["Chinese",()=>'<span class="tabchar">学</span>'],activities:["Classes",()=>ICON.swim],dates:["Dates",()=>ICON.cake],alarms:["Alarms",()=>ICON.bell],wallet:["Wallet",()=>ICON.wallet],mood:["Mood",()=>ICON.mood],calc:["Sums",()=>ICON.calc],location:["Where",()=>ICON.pin]};
+const NAV={chat:["Chat",()=>'<span class="tabchar">💬</span>'],grow:["Grow",()=>'<span class="tabchar">🌱</span>'],lists:["Lists",()=>ICON.lists],calendar:["Calendar",()=>ICON.cal],money:["Money",()=>ICON.money],today:["Today",()=>ICON.sun],meals:["Dinner",()=>ICON.meal],notes:["Notes",()=>ICON.note],bills:["Bills",()=>ICON.bill],learn:["Chinese",()=>'<span class="tabchar">学</span>'],activities:["Classes",()=>ICON.swim],dates:["Dates",()=>ICON.cake],alarms:["Alarms",()=>ICON.bell],wallet:["Wallet",()=>ICON.wallet],mood:["Mood",()=>ICON.mood],calc:["Sums",()=>ICON.calc],location:["Where",()=>ICON.pin]};
 const SLOT_POOL=["calendar","money","today","meals","notes","bills","learn","activities","dates","alarms"];
 function slotInfo(){
   let pick=null;try{pick=JSON.parse(ST._localPref("slot")||"null")}catch(e){}
@@ -1833,7 +1833,7 @@ function render(){
     $("#subtitle").textContent=tab==="home"?hello():tab==="today"?new Date().toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"}):"";
     /* rows that swipe sideways keep their place when the page is drawn again, and an unchanged Happy page is not redrawn
        at all, so a swipe that is still gliding is never cut short */
-    {const vw=$("#view"),xs=[...vw.querySelectorAll("[data-keepx]")].map(e=>[e.dataset.keepx,e.scrollLeft]),html=alarmBanner()+syncBar()+{happy:()=>window.viewHappy?viewHappy():"",grow:()=>window.viewGrow?viewGrow():"",home:viewHomeLive,today:viewToday,calendar:viewCalendar,lists:viewLists,money:viewMoney,more:viewMore,notes:viewNotes,calc:viewCalc,location:viewLocation,wallet:viewWallet,mood:viewMood,bills:viewBills,signups:viewSignups,meals:viewMeals,dates:viewDates,activities:viewActivities,learn:viewLearn,piano:viewPianoPage,alarms:viewAlarms}[tab]();
+    {const vw=$("#view"),xs=[...vw.querySelectorAll("[data-keepx]")].map(e=>[e.dataset.keepx,e.scrollLeft]),html=alarmBanner()+syncBar()+{happy:()=>window.viewHappy?viewHappy():"",grow:()=>window.viewGrow?viewGrow():"",home:viewHomeLive,today:viewToday,calendar:viewCalendar,lists:viewLists,money:viewMoney,more:viewMore,notes:viewNotes,calc:viewCalc,location:viewLocation,wallet:viewWallet,mood:viewMood,bills:viewBills,signups:viewSignups,meals:viewMeals,dates:viewDates,activities:viewActivities,learn:viewLearn,piano:viewPianoPage,alarms:viewAlarms,chat:()=>`${backBar()}<section class="card"><div class="sub">Sign in to your family to use Chat.</div></section>`}[tab]();
      if(!((tab==="happy"&&vw.querySelector(".hp-page")||tab==="grow"&&vw.querySelector(".gr-page"))&&vw._h===html)){vw.innerHTML=html;vw._h=html;xs.forEach(([k,x])=>{if(!x)return;const e=vw.querySelector('[data-keepx="'+k+'"]');if(e)e.scrollLeft=x})}}
     setActive();
     if(shopVal&&$("#shopInput"))$("#shopInput").value=shopVal; if(shopFocus&&$("#shopInput"))$("#shopInput").focus();
