@@ -155,9 +155,10 @@ function viewToday(){
    ${cds.length?`<button class="tile" data-go="dates"><span class="label">${esc(cdLabel(cds[0]))}</span><b>${esc(cds[0].title)}</b><span>${nice(cds[0].nd)}</span></button>`:`<button class="tile" data-act="addCountdown"><span class="label">Countdown</span><b>Add a date</b><span>Birthdays, trips, holidays</span></button>`}
   </div>
   <div class="two">${learnTodayCard()}${(()=>{const k=kidId(),nx=sortEv(evRange(t,addDays(t,6)).filter(e=>isRep(e)&&+e.who===k)).filter(e=>e.date>t||!e.time||e.time>=nowT)[0];return nx?`<button class="tile" data-go="activities"><span class="label">${esc(pname(k))}'s next class</span><b>${esc(nx.title)}</b><span>${nice(nx.date)}${nx.time?" · "+tm(nx.time):""}</span></button>`:`<button class="tile" data-go="activities"><span class="label">Activities</span><b>Weekly classes</b><span>Swimming, lessons, sport</span></button>`})()}</div>
-  <div class="two">
+  <div class="${window.HHChat&&HHChat.can()?"three":"two"}">
    ${kidView?`<button class="tile" data-go="lists" data-list="tasks"><span class="label">Stars this week</span><b class="num">★ ${myStars}</b><span>Tick off chores to earn more</span></button>`:`<button class="tile" data-go="money"><span class="label">Money left</span><b class="num ${left<0?"neg":""}">${left<0?"−":""}${money(left)}</b><span>this month</span></button>`}
    <button class="tile" data-go="lists" data-list="shopping"><span class="label">Shopping</span><b class="num">${shopLeft} item${shopLeft===1?"":"s"}</b><span>still to buy</span></button>
+   ${window.HHChat&&HHChat.can()?`<button class="tile" data-go="chat"><span class="label">Chat</span><b>💬 Ask</b><span>Kimi, Claude</span></button>`:""}
   </div>
   <section class="card"><div class="row between"><h2>Coming up this week</h2><button class="link" data-go="calendar">Calendar</button></div>
    <div class="list" style="margin-top:6px">${next.length?next.map(e=>eventItem(e,true)).join(""):`<div class="empty">Nothing planned for the next 7 days.</div>`}</div></section>`;
