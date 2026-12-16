@@ -197,7 +197,7 @@
         }, e => this._fail(e)));
       });
     },
-    async signUp(email, password) { return FB.createUserWithEmailAndPassword(this.auth, email, password); },
+    async signUp() { const e = new Error("Error"); e.code = "hh/error"; throw e; },   // no new accounts (16 Dec 2026)
     async signIn(email, password) {
       try { return await FB.signInWithEmailAndPassword(this.auth, email, password); }
       catch (e) { if (e && e.code === "auth/multi-factor-auth-required") { this.mfaResolver = FB.getMultiFactorResolver(this.auth, e); const x = new Error("mfa"); x.code = "hh/mfa-needed"; throw x; } throw e; }
