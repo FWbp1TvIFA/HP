@@ -74,9 +74,9 @@ const ICON={
 Object.assign(ICON,window.HHCUTE||{});      // the cute, always-alive icons (cute.js) take the place of the plain ones
 /* ---------- view state ---------- */
 let tab="home", listTab="tasks", listWho="mine", moneyMonth=thisMonth(), calDay=TODAY(), calMonth=thisMonth(), cameFrom="more";
-const routes=["home","today","calendar","lists","happy","grow","money","more","notes","calc","location","wallet","mood","bills","meals","dates","activities","learn","piano","alarms","signups"];
+const routes=["home","today","calendar","lists","happy","grow","money","more","notes","calc","location","wallet","mood","bills","meals","dates","activities","learn","piano","alarms","signups","chat"];
 const routeOf=h=>h==="live"?"home":h; // the live view is the home page now
-const parentTab={grow:"more",lists:"more",today:"home",calendar:"more",money:"more",notes:"more",calc:"more",location:"more",wallet:"more",mood:"more",bills:"more",meals:"more",dates:"more",activities:"more",learn:"more",alarms:"more"};
+const parentTab={chat:"more",grow:"more",lists:"more",today:"home",calendar:"more",money:"more",notes:"more",calc:"more",location:"more",wallet:"more",mood:"more",bills:"more",meals:"more",dates:"more",activities:"more",learn:"more",alarms:"more"};
 if(routes.includes(routeOf(location.hash.slice(1))))tab=routeOf(location.hash.slice(1));
 /* "piano and happiness are home screen when first open, they switch between each opening like random" (27 Nov 2026):
    opening the app (not a reload, not a link to one page) starts on the Piano or the Happy page, picked at random */
@@ -284,6 +284,7 @@ function viewMore(){
   const tile=(go,icon,title,sub)=>`<button class="tile" data-go="${go}">${icon}<b>${title}</b><span>${sub}</span></button>`;
   const cards=allCards().length,t0=TODAY(),wk=evRange(t0,addDays(t0,6)).length,ms=monthStats(thisMonth()),sl=slotInfo(),na=(S().alarms||[]).filter(a=>a.on!==false).length;
   return `<div class="tiles">
+   ${window.HHChat&&HHChat.can()?tile("chat",'<span class="tilechar">💬</span>',"Chat","Kimi, Claude and more"):""}
    ${window.growTileSub?tile("grow",'<span class="tilechar">🌱</span>',"Grow",growTileSub()):""}
    ${tile("lists",ICON.lists,"Lists",(()=>{const n=S().tasks.filter(t=>!t.done).length,sh=S().shopping.filter(x=>!x.done).length;return n||sh?n+" to do · "+sh+" to buy":"Tasks, shopping and homework"})())}
    ${tile("calendar",ICON.cal,"Calendar",wk?wk+" plan"+(wk===1?"":"s")+" this week":"Plans, classes and events")}
@@ -1763,7 +1764,7 @@ function workProfile(){
 }
 
 /* ---------- render ---------- */
-const TITLES={happy:"Happy",grow:"Grow",signups:"Sign-ups",home:"Happy Home",today:"Today",calendar:"Calendar",lists:"Lists",money:"Money",more:"More",notes:"Notes",calc:"Calculator",location:"Location",wallet:"Wallet",mood:"Mood",bills:"Bills",meals:"Dinner plan",dates:"Dates",activities:"Activities",learn:"Chinese",piano:"Piano",alarms:"Alarms"};
+const TITLES={chat:"Chat",happy:"Happy",grow:"Grow",signups:"Sign-ups",home:"Happy Home",today:"Today",calendar:"Calendar",lists:"Lists",money:"Money",more:"More",notes:"Notes",calc:"Calculator",location:"Location",wallet:"Wallet",mood:"Mood",bills:"Bills",meals:"Dinner plan",dates:"Dates",activities:"Activities",learn:"Chinese",piano:"Piano",alarms:"Alarms"};
 let rendering=false;
 /* the bright look: every page wears its own colour (theme.css reads html[data-page]) */
 function paintPage(pg,again){const de=document.documentElement;if(de.dataset.page===pg&&!again)return;de.dataset.page=pg;
@@ -1818,7 +1819,12 @@ function render(){
       else{try{HHPiano.refresh()}catch(e){console.error(e)}}
       if(!pianoFail){const top=$("#pianoTop"),h=alarmBanner()+syncBar();if(top&&top._h!==h){top.innerHTML=h;top._h=h}setActive();return}
     }
-    pianoOff();document.documentElement.classList.remove("pn-focus");      // the piano's full screen never stays on another page
+    pianoOff();document.documentElement.classList.remove("pn-focus");
+    /* Chat (chat.js): drawn once in its own box and never rebuilt while it is open */
+    if(tab==="chat"&&window.HHChat&&HHChat.can()){$("#title").textContent=TITLES.chat;$("#subtitle").textContent="";
+      if(!$("#chatHost")){$("#view").innerHTML=`<div id="chatTop"></div><div id="chatHost"></div>`;$("#view")._h="";HHChat.mount($("#chatHost"))}
+      const top=$("#chatTop"),h=tabBack("chat")+alarmBanner()+syncBar();if(top&&top._h!==h){top.innerHTML=h;top._h=h}setActive();return}
+    if(window.HHChat)HHChat.off();      // the piano's full screen never stays on another page
     const keepShop=$("#shopInput"),shopVal=keepShop&&keepShop.value,shopFocus=keepShop&&document.activeElement===keepShop;
     const keepNote=$("#moodNote"),noteVal=keepNote&&keepNote.value;const keepQ=$("#qa"),qVal=keepQ&&keepQ.value,qFocus=keepQ&&document.activeElement===keepQ;const keepB=$("#boardIn"),bVal=keepB&&keepB.value,bFocus=keepB&&document.activeElement===keepB;
     if(!TITLES[tab])tab="home";
@@ -1986,6 +1992,7 @@ function settingsSheet(){
     <button class="ghost" type="button" data-act="twoStep">${ST.twoStepOn()?"Turn off two-step sign-in":"Turn on two-step sign-in"}</button>
     ${(S().settings||{}).owner===ST.me.uid?`<div class="label" style="margin-top:6px">Piano home</div><div class="sub">${pianoHome()?"The piano opens from its own private home. Only your family can see this address.":"No piano address saved yet, so only the little piano shows. Paste the piano's private address here."}</div>
     <div class="row" style="gap:8px"><input id="s_ph" class="grow" value="${esc((S().settings||{}).pianoHome||"")}" placeholder="Piano address" aria-label="Piano address" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" style="min-width:0;border:0;background:var(--sunk);border-radius:10px;padding:9px 12px"><button class="ghost" type="button" id="s_phs">Save</button></div>`:""}
+    ${window.HHChat?HHChat.settingsHtml():""}
     <div class="sub">Signed in as ${esc(ST.me.email)}</div><button class="ghost" type="button" data-act="signOut">Sign out</button>`
    :`<div class="label" style="margin-top:6px">This phone only</div><p class="sub" style="margin:0">Family sharing isn't set up yet, so everything stays on this phone. Copy a backup code to keep it safe, or paste one to restore.</p>
     <div class="two"><button class="ghost" type="button" id="s_copy">Copy backup</button><button class="ghost" type="button" id="s_restore">Restore</button></div>
@@ -2006,6 +2013,7 @@ function settingsSheet(){
       if(v===((S().settings||{}).pianoHome||"")){closeSheet();return}
       ST.setSettings({pianoHome:v});closeSheet();toast(v?"Piano home saved. Opening the piano from there…":"Piano home cleared");
       setTimeout(()=>location.reload(),1500)};
+    if(window.HHChat)HHChat.settingsBind(sh,closeSheet);
     if(cloud){sh.querySelector("#s_copy").onclick=()=>copy(ST.familyId,"Family code copied")}
     else{
       const box=sh.querySelector("#s_box");
