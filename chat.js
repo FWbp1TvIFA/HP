@@ -13,8 +13,11 @@
   const { S, ST, esc, toast } = K;
   const FB = "https://www.gstatic.com/firebasejs/11.0.2/";
   const HOME_RE = /^https:\/\/[a-z0-9-]+\.cloudfunctions\.net\/hhLink$|^https:\/\/hhlink-[a-z0-9-]+\.a\.run\.app$/;
-  const home = () => { const h = ST.mode === "cloud" && ST.phase === "ready" ? (S().settings || {}).chatHome : ""; return typeof h === "string" && HOME_RE.test(h) ? h : ""; };
-  const mine = () => ST.mode === "cloud" && ST.phase === "ready" && !!ST.me.uid && (S().settings || {}).owner === ST.me.uid;
+  // built in, so nothing has to be pasted (Old, 16 Dec 2026: "can't find it"); Settings > Chat home can still point elsewhere
+  const HOME = "https://australia-southeast1-melomancecivil-7nhir.cloudfunctions.net/hhLink";
+  const home = () => { const h = ST.mode === "cloud" && ST.phase === "ready" ? (S().settings || {}).chatHome : ""; return typeof h === "string" && HOME_RE.test(h) ? h : HOME; };
+  // the person who made the family, or any account with two-step sign-in on (Chat needs it anyway)
+  const mine = () => ST.mode === "cloud" && ST.phase === "ready" && !!ST.me.uid && ((S().settings || {}).owner === ST.me.uid || ST.twoStepOn());
   const clean = v => { v = String(v || "").trim().replace(/[?#].*$/, "").replace(/\/+$/, ""); if (!v) return ""; if (!/^https:\/\//.test(v)) v = "https://" + v.replace(/^[a-z]+:\/*/i, ""); return HOME_RE.test(v) ? v : null; };
 
   // one host element for the life of the page: the chat is drawn once and moved back in when Chat is opened again
@@ -80,7 +83,7 @@
     },
     off() { if (unlisten) { try { unlisten(); } catch (e) {} unlisten = null; } },
     // Settings (only for the person who made the family): where the chat lives
-    settingsHtml: () => mine() ? `<div class="label" style="margin-top:6px">Chat home</div><div class="sub">${home() ? "Chat opens from its private home. Only your family can see this address." : "Paste the chat's private address to add Chat to More."}</div>
+    settingsHtml: () => mine() ? `<div class="label" style="margin-top:6px">Chat home</div><div class="sub">Chat is on the Today page and in More. Leave this empty to use the built-in address.</div>
       <div class="row" style="gap:8px"><input id="s_ch" class="grow" value="${esc((S().settings || {}).chatHome || "")}" placeholder="Chat address" aria-label="Chat address" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" style="min-width:0;border:0;background:var(--sunk);border-radius:10px;padding:9px 12px"><button class="ghost" type="button" id="s_chs">Save</button></div>` : "",
     settingsBind(sh, done) {
       const b = sh.querySelector("#s_chs"); if (!b) return;
