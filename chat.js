@@ -59,6 +59,7 @@
     shadow.querySelectorAll("[data-pane]").forEach(b => b.classList.toggle("on", b.dataset.pane === pane));
     if (pane === "chat") { box.innerHTML = ai.html(); if (!ai.on) unlisten = ai.listen(); ai.bind(box); }
     else if (pane === "notes") { box.innerHTML = ai.notes.html(); ai.notes.bind(box); }
+    else if (pane === "tune" && ai.tune) { box.innerHTML = ai.tune.html(); ai.tune.bind(box); }   // which AI runs Chat (Old, 2026-12-17)
     else { box.innerHTML = `<div id="hck"></div>`; ai.settingsMount(shadow.getElementById("hck")); }   // the shared keys: names, last 4 letters, models
   }
   function open() {
@@ -75,7 +76,7 @@
       if (!host) {
         host = document.createElement("div"); shadow = host.attachShadow({ mode: "open" });
         shadow.innerHTML = `<style>.hcseg{display:flex;gap:4px;margin:0 0 10px}.hcseg button{flex:none;margin:0}.hcseg button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}</style>
-          <div class="hcseg"><button class="ghost sm on" data-pane="chat">Chat</button><button class="ghost sm" data-pane="notes">Notes</button><button class="ghost sm" data-pane="keys">AI keys</button></div><div id="hc"></div>`;
+          <div class="hcseg"><button class="ghost sm on" data-pane="chat">Chat</button><button class="ghost sm" data-pane="notes">Notes</button><button class="ghost sm" data-pane="tune">Tune</button><button class="ghost sm" data-pane="keys">AI keys</button></div><div id="hc"></div>`;
         shadow.querySelectorAll("[data-pane]").forEach(b => (b.onclick = () => { if (pane !== b.dataset.pane) { pane = b.dataset.pane; paint(); } }));
       }
       el.appendChild(host);
