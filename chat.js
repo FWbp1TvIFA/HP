@@ -76,7 +76,7 @@
       if (!host) {
         host = document.createElement("div"); shadow = host.attachShadow({ mode: "open" });
         shadow.innerHTML = `<style>.hcseg{display:flex;gap:4px;margin:0 0 10px}.hcseg button{flex:none;margin:0}.hcseg button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}</style>
-          <div class="hcseg"><button class="ghost sm on" data-pane="chat">Chat</button><button class="ghost sm" data-pane="notes">Notes</button><button class="ghost sm" data-pane="tune">Tune</button><button class="ghost sm" data-pane="keys">AI keys</button></div><div id="hc"></div>`;
+          <div class="hcseg"><button class="ghost sm on" data-pane="chat">Exc list</button><button class="ghost sm" data-pane="notes">Notes</button><button class="ghost sm" data-pane="tune">Tune</button><button class="ghost sm" data-pane="keys">AI keys</button></div><div id="hc"></div>`;
         shadow.querySelectorAll("[data-pane]").forEach(b => (b.onclick = () => { if (pane !== b.dataset.pane) { pane = b.dataset.pane; paint(); } }));
       }
       el.appendChild(host);
