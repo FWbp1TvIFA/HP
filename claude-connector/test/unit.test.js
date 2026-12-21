@@ -299,6 +299,17 @@ test("songs are read exactly as the app's piano page reads them", async () => {
   }
 });
 
+test("a second profile: Dad (Home) and Dad (Work)", () => {
+  const settings = { people: [{ id: 1, name: "Dad (Home)", aka: "Zed", uid: "u1" }, { id: 2, name: "Mum", uid: "u2" }, { id: 3, name: "Kiddo", uid: null }, { id: 4, name: "Dad (Work)", uid: null, of: 1 }] };
+  const f = new Family({ cfg: {}, fs: null, uid: "u2", fid: "F", settings, tz: "Pacific/Guam" });
+  assert.deepEqual(f.people.map(p => p.id), [3, 2, 1, 4]);
+  assert.equal(f.kidId, 3);
+  for (const [said, id] of [["dad", 1], ["Daddy", 1], ["Dad (Home)", 1], ["zed", 1], ["Dad (Work)", 4], ["dad work", 4], ["work dad", 4], ["mum", 2], ["kiddo", 3], ["4", 4]]) assert.equal(f.who(said), id, said);
+  assert.equal(f.who("work"), 4); // a name field, so "work" alone can only mean the Work profile
+  assert.deepEqual(namesOf({ name: "Dad (Work)", of: 1 }), ["dad (work)", "dad work", "work dad"]);
+  assert.match(f.namesList(), /^Kiddo, Mum \(you\), Dad \(Home\) \(also called Zed\), Dad \(Work\)$/);
+});
+
 test("time zone comes from the family's own settings, HH_TZ is only a fallback", () => {
   assert.equal(familyZone({ tz: "Asia/Tokyo", push: { tz: "Europe/Paris" } }, { HH_TZ: "America/Chicago" }), "Asia/Tokyo");
   assert.equal(familyZone({ push: { tz: "Europe/Paris" } }, { HH_TZ: "America/Chicago" }), "Europe/Paris");
