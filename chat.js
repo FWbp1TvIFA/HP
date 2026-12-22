@@ -107,10 +107,17 @@
       xsBox = document.createElement("div"); xsBox.slot = "xs"; xsBox.className = "hhxs";
       const inner = document.createElement("div"); xsBox.appendChild(inner); host.appendChild(xsBox);
       const sh = m.mountSheet(inner, { initial,
-        fileName: () => `Sheet ${new Date().toISOString().slice(0, 10)}.xlsx`,
         save: data => { const at = Date.now(); try { localStorage.setItem(key, at + "|" + data); } catch (e) {}
           if (data.length > 900000) { toast("The sheet is too big to keep online (900 kB). It's kept on this device; download it as .xlsx."); return; }
-          FS.setDoc(dref, { uid, data, updatedAt: at }).catch(e => toast("Sheet not saved: " + ((e && e.message) || e))); } });
+          FS.setDoc(dref, { uid, data, updatedAt: at }).catch(e => toast("Sheet not saved: " + ((e && e.message) || e))); },
+        // saved files (File > Save As / Open, folder tree, Relationships): Happy Home's own, xsheet/<hh uid>/books
+        books: (() => { const col = FS.collection(db, "xsheet", uid, "books"); return {
+          list: async () => (await FS.getDocs(col)).docs.map(d => Object.assign({ id: d.id }, d.data())),
+          get: async id => { const s = await FS.getDoc(FS.doc(col, id)); return s.exists() ? Object.assign({ id }, s.data()) : null; },
+          put: async (id, b) => { const r = id ? FS.doc(col, id) : FS.doc(col);
+            if (b.data.length > 900000) throw new Error("too big to keep online (900 kB); download it as .xlsx");
+            await FS.setDoc(r, { name: String(b.name).slice(0, 120), folder: String(b.folder || "").slice(0, 300), data: b.data, updatedAt: Date.now() }); return r.id; },
+          del: id => FS.deleteDoc(FS.doc(col, id)) }; })() });
       // K / C's changes to this sheet (the chat's server writes them; applied once here, then deleted)
       const seen = new Set();
       FS.onSnapshot(FS.query(FS.collection(db, "xsheet", uid, "ops"), FS.orderBy("at", "asc")), s => {
